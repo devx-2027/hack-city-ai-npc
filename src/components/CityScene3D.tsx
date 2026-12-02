@@ -198,17 +198,43 @@ function createHumanoid(
   const hairMat = new StandardMaterial(`hair_${id}`, scene);
   hairMat.diffuseColor = Color3.FromHexString(hairHex);
 
-  // Torso
-  const torso = MeshBuilder.CreateBox(`${id}_torso`, { width: 0.72, height: 0.88, depth: 0.4 }, scene);
+  const shoeMat = new StandardMaterial(`shoe_${id}`, scene);
+  shoeMat.diffuseColor = Color3.FromHexString('#0f172a');
+
+  const beltMat = new StandardMaterial(`belt_${id}`, scene);
+  beltMat.diffuseColor = Color3.FromHexString('#451a03');
+
+  // Torso (rounded cylinder-like capsule) + Belt
+  const torso = MeshBuilder.CreateCylinder(
+    `${id}_torso`,
+    { height: 0.88, diameterTop: 0.68, diameterBottom: 0.56, tessellation: 16 },
+    scene
+  );
   torso.parent = root;
-  torso.position.y = 1.26;
+  torso.position.y = 1.28;
   torso.material = shirtMat;
   torso.isPickable = pickable;
 
-  // Head
-  const head = MeshBuilder.CreateBox(`${id}_head`, { width: 0.56, height: 0.56, depth: 0.56 }, scene);
+  const belt = MeshBuilder.CreateCylinder(
+    `${id}_belt`,
+    { height: 0.1, diameter: 0.58, tessellation: 16 },
+    scene
+  );
+  belt.parent = root;
+  belt.position.y = 0.86;
+  belt.material = beltMat;
+  belt.isPickable = pickable;
+
+  // Neck
+  const neck = MeshBuilder.CreateCylinder(`${id}_neck`, { height: 0.18, diameter: 0.22, tessellation: 12 }, scene);
+  neck.parent = root;
+  neck.position.y = 1.76;
+  neck.material = skinMat;
+
+  // Rounded Head
+  const head = MeshBuilder.CreateSphere(`${id}_head`, { diameter: 0.58, segments: 16 }, scene);
   head.parent = root;
-  head.position.y = 2.02;
+  head.position.y = 2.06;
   head.material = skinMat;
   head.isPickable = pickable;
 
@@ -218,59 +244,84 @@ function createHumanoid(
   const faceMat = new StandardMaterial(`faceMat_${id}`, scene);
   faceMat.diffuseTexture = faceTex;
   faceMat.emissiveTexture = faceTex;
-  faceMat.emissiveColor = new Color3(0.3, 0.3, 0.3);
+  faceMat.emissiveColor = new Color3(0.32, 0.32, 0.32);
 
-  const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.54, height: 0.54 }, scene);
+  const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.44, height: 0.44 }, scene);
   facePlane.parent = head;
-  facePlane.position.z = 0.285;
+  facePlane.position.z = 0.26;
   facePlane.rotation.y = Math.PI;
   facePlane.material = faceMat;
   facePlane.isPickable = pickable;
 
-  // Hair / Hat (plus back hair for long-hair style when glasses/player)
-  const hair = MeshBuilder.CreateBox(`${id}_hair`, { width: 0.62, height: 0.22, depth: 0.62 }, scene);
+  // Hair / Hat (rounded dome)
+  const hair = MeshBuilder.CreateSphere(`${id}_hair`, { diameter: 0.62, segments: 14 }, scene);
   hair.parent = root;
-  hair.position.y = 2.34;
+  hair.scaling.set(1.02, 0.52, 1.04);
+  hair.position.set(0, 2.24, -0.02);
   hair.material = hairMat;
   hair.isPickable = pickable;
 
   if (hasGlasses) {
-    const backHair = MeshBuilder.CreateBox(`${id}_backHair`, { width: 0.62, height: 0.56, depth: 0.22 }, scene);
+    const backHair = MeshBuilder.CreateCylinder(
+      `${id}_backHair`,
+      { height: 0.52, diameterTop: 0.54, diameterBottom: 0.44, tessellation: 14 },
+      scene
+    );
     backHair.parent = root;
-    backHair.position.set(0, 2.0, -0.24);
+    backHair.position.set(0, 1.98, -0.18);
     backHair.material = hairMat;
     backHair.isPickable = pickable;
   }
 
-  // Legs (pivoted at hip y = 0.8 for walking swing)
-  const legL = MeshBuilder.CreateBox(`${id}_legL`, { width: 0.26, height: 0.8, depth: 0.28 }, scene);
+  // Rounded Legs + Sneakers (pivoted at hip)
+  const legL = MeshBuilder.CreateCylinder(`${id}_legL`, { height: 0.76, diameter: 0.24, tessellation: 12 }, scene);
   legL.parent = root;
-  legL.setPivotPoint(new Vector3(0, 0.4, 0));
-  legL.position.set(-0.19, 0.4, 0);
+  legL.setPivotPoint(new Vector3(0, 0.38, 0));
+  legL.position.set(-0.17, 0.44, 0);
   legL.material = pantsMat;
   legL.isPickable = pickable;
 
-  const legR = MeshBuilder.CreateBox(`${id}_legR`, { width: 0.26, height: 0.8, depth: 0.28 }, scene);
+  const shoeL = MeshBuilder.CreateBox(`${id}_shoeL`, { width: 0.24, height: 0.14, depth: 0.36 }, scene);
+  shoeL.parent = legL;
+  shoeL.position.set(0, -0.38, 0.05);
+  shoeL.material = shoeMat;
+
+  const legR = MeshBuilder.CreateCylinder(`${id}_legR`, { height: 0.76, diameter: 0.24, tessellation: 12 }, scene);
   legR.parent = root;
-  legR.setPivotPoint(new Vector3(0, 0.4, 0));
-  legR.position.set(0.19, 0.4, 0);
+  legR.setPivotPoint(new Vector3(0, 0.38, 0));
+  legR.position.set(0.17, 0.44, 0);
   legR.material = pantsMat;
   legR.isPickable = pickable;
 
-  // Arms (pivoted at shoulder y = 1.62 for walking swing)
-  const armL = MeshBuilder.CreateBox(`${id}_armL`, { width: 0.2, height: 0.74, depth: 0.22 }, scene);
+  const shoeR = MeshBuilder.CreateBox(`${id}_shoeR`, { width: 0.24, height: 0.14, depth: 0.36 }, scene);
+  shoeR.parent = legR;
+  shoeR.position.set(0, -0.38, 0.05);
+  shoeR.material = shoeMat;
+
+  // Rounded Arms + Hands (pivoted at shoulder)
+  const armL = MeshBuilder.CreateCylinder(`${id}_armL`, { height: 0.7, diameter: 0.19, tessellation: 12 }, scene);
   armL.parent = root;
-  armL.setPivotPoint(new Vector3(0, 0.37, 0));
-  armL.position.set(-0.48, 1.28, 0);
+  armL.setPivotPoint(new Vector3(0, 0.35, 0));
+  armL.position.set(-0.44, 1.3, 0);
   armL.material = shirtMat;
   armL.isPickable = pickable;
 
-  const armR = MeshBuilder.CreateBox(`${id}_armR`, { width: 0.2, height: 0.74, depth: 0.22 }, scene);
+  const handL = MeshBuilder.CreateSphere(`${id}_handL`, { diameter: 0.18, segments: 10 }, scene);
+  handL.parent = armL;
+  handL.position.y = -0.36;
+  handL.material = skinMat;
+
+  const armR = MeshBuilder.CreateCylinder(`${id}_armR`, { height: 0.7, diameter: 0.19, tessellation: 12 }, scene);
   armR.parent = root;
-  armR.setPivotPoint(new Vector3(0, 0.37, 0));
-  armR.position.set(0.48, 1.28, 0);
+  armR.setPivotPoint(new Vector3(0, 0.35, 0));
+  armR.position.set(0.44, 1.3, 0);
   armR.material = shirtMat;
   armR.isPickable = pickable;
+
+  const handR = MeshBuilder.CreateSphere(`${id}_handR`, { diameter: 0.18, segments: 10 }, scene);
+  handR.parent = armR;
+  handR.position.y = -0.36;
+  handR.material = skinMat;
 
   return { root, faceTex, legL, legR, armL, armR };
 }
@@ -411,6 +462,211 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
     const cameraBlockers: Mesh[] = [];
     cameraBlockers.push(addSolidBoxCollider(0, 1.8, 0, 1.65, 1.8, 1.65));
+
+    // ☁️ Moving 3D Clouds in the Sky
+    const cloudMat = new StandardMaterial('cloudMat', scene);
+    cloudMat.diffuseColor = Color3.FromHexString('#ffffff');
+    cloudMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
+    const clouds: Array<{ root: Mesh; speed: number }> = [];
+    [
+      { x: -28, y: 24, z: -18, s: 1.2, speed: 0.9 },
+      { x: 10, y: 26, z: -26, s: 1.5, speed: 0.65 },
+      { x: -12, y: 23, z: 20, s: 1.1, speed: 1.1 },
+      { x: 26, y: 25, z: 14, s: 1.35, speed: 0.8 },
+    ].forEach((c, idx) => {
+      const cRoot = new Mesh(`cloud_${idx}`, scene);
+      cRoot.position.set(c.x, c.y, c.z);
+      [
+        [0, 0, 0, 4.2],
+        [-2.2, -0.3, 0.3, 3.0],
+        [2.2, -0.3, -0.2, 3.2],
+        [0.6, 0.7, 0.2, 2.8],
+      ].forEach(([ox, oy, oz, d], pIdx) => {
+        const puff = MeshBuilder.CreateSphere(`cloud_${idx}_${pIdx}`, { diameter: d * c.s, segments: 8 }, scene);
+        puff.parent = cRoot;
+        puff.position.set(ox * c.s, oy * c.s, oz * c.s);
+        puff.scaling.y = 0.6;
+        puff.material = cloudMat;
+      });
+      clouds.push({ root: cRoot, speed: c.speed });
+    });
+
+    // 🏠 4 Small Houses & Huts + Connecting Roads
+    const houseSpots = [
+      { x: -24, z: -18, wall: '#f59e0b', roof: '#b91c1c', isHut: false, rotY: 0 },
+      { x: 22, z: -20, wall: '#e2e8f0', roof: '#1d4ed8', isHut: false, rotY: Math.PI },
+      { x: -24, z: 20, wall: '#a16207', roof: '#78350f', isHut: true, rotY: Math.PI / 2 },
+      { x: 24, z: 18, wall: '#fb923c', roof: '#7c2d12', isHut: true, rotY: -Math.PI / 2 },
+    ];
+    houseSpots.forEach((h, idx) => {
+      const wallMat = new StandardMaterial(`hWall_${idx}`, scene);
+      wallMat.diffuseColor = Color3.FromHexString(h.wall);
+      const roofMat = new StandardMaterial(`hRoof_${idx}`, scene);
+      roofMat.diffuseColor = Color3.FromHexString(h.roof);
+      const winMat = new StandardMaterial(`hWin_${idx}`, scene);
+      winMat.diffuseColor = Color3.FromHexString('#bae6fd');
+      winMat.emissiveColor = new Color3(0.25, 0.35, 0.45);
+
+      const hRoot = new Mesh(`house_${idx}`, scene);
+      hRoot.position.set(h.x, 0, h.z);
+      hRoot.rotation.y = h.rotY;
+
+      const w = h.isHut ? 4.4 : 5.4;
+      const ht = h.isHut ? 2.6 : 3.4;
+      const d = h.isHut ? 4.4 : 5.0;
+
+      const body = MeshBuilder.CreateBox(`houseBody_${idx}`, { width: w, height: ht, depth: d }, scene);
+      body.parent = hRoot;
+      body.position.y = ht / 2;
+      body.material = wallMat;
+
+      const roof = MeshBuilder.CreateCylinder(
+        `houseRoof_${idx}`,
+        { diameterTop: 0, diameterBottom: w * 1.45, height: 2.0, tessellation: 4 },
+        scene
+      );
+      roof.parent = hRoot;
+      roof.position.y = ht + 1.0;
+      roof.rotation.y = Math.PI / 4;
+      roof.material = roofMat;
+
+      const door = MeshBuilder.CreateBox(`houseDoor_${idx}`, { width: 1.0, height: 1.7, depth: 0.15 }, scene);
+      door.parent = hRoot;
+      door.position.set(0, 0.85, d / 2 + 0.05);
+      door.material = roofMat;
+
+      const win = MeshBuilder.CreateBox(`houseWin_${idx}`, { width: 1.0, height: 0.9, depth: 0.15 }, scene);
+      win.parent = hRoot;
+      win.position.set(1.4, 1.6, d / 2 + 0.05);
+      win.material = winMat;
+
+      cameraBlockers.push(addSolidBoxCollider(h.x, ht / 2, h.z, w / 2 + 0.3, ht, d / 2 + 0.3));
+
+      // Connecting paved road from main roadX (z=0) to each house
+      const connLen = Math.abs(h.z);
+      const connRoad = MeshBuilder.CreateBox(`connRoad_${idx}`, { width: 3.2, height: 0.035, depth: connLen }, scene);
+      connRoad.position.set(h.x, 0.018, h.z / 2);
+      connRoad.material = roadMat;
+    });
+
+    // 🏍️ 3D Motorcycles / Bikes parked around the town
+    [
+      { x: -5.5, z: 6.5, rotY: 0.5, color: '#ef4444' },
+      { x: 6.5, z: -5.5, rotY: -1.2, color: '#22c55e' },
+      { x: -20, z: -13, rotY: 0.2, color: '#3b82f6' },
+    ].forEach((b, idx) => {
+      const bRoot = new Mesh(`bike_${idx}`, scene);
+      bRoot.position.set(b.x, 0, b.z);
+      bRoot.rotation.y = b.rotY;
+
+      const tireMat = new StandardMaterial(`tireMat_${idx}`, scene);
+      tireMat.diffuseColor = Color3.FromHexString('#0f172a');
+      const frameMat = new StandardMaterial(`bikeFrameMat_${idx}`, scene);
+      frameMat.diffuseColor = Color3.FromHexString(b.color);
+
+      const wheelF = MeshBuilder.CreateTorus(`wheelF_${idx}`, { diameter: 0.72, thickness: 0.16, tessellation: 16 }, scene);
+      wheelF.parent = bRoot;
+      wheelF.position.set(0, 0.36, 0.75);
+      wheelF.rotation.z = Math.PI / 2;
+      wheelF.material = tireMat;
+
+      const wheelB = MeshBuilder.CreateTorus(`wheelB_${idx}`, { diameter: 0.72, thickness: 0.16, tessellation: 16 }, scene);
+      wheelB.parent = bRoot;
+      wheelB.position.set(0, 0.36, -0.75);
+      wheelB.rotation.z = Math.PI / 2;
+      wheelB.material = tireMat;
+
+      const chassis = MeshBuilder.CreateBox(`bikeBody_${idx}`, { width: 0.35, height: 0.42, depth: 1.4 }, scene);
+      chassis.parent = bRoot;
+      chassis.position.set(0, 0.65, 0);
+      chassis.material = frameMat;
+
+      const handlebar = MeshBuilder.CreateBox(`bikeBar_${idx}`, { width: 0.85, height: 0.08, depth: 0.1 }, scene);
+      handlebar.parent = bRoot;
+      handlebar.position.set(0, 1.05, 0.55);
+      handlebar.material = tireMat;
+
+      cameraBlockers.push(addSolidBoxCollider(b.x, 0.6, b.z, 0.6, 0.8, 1.1));
+    });
+
+    // 🐕 2 Autonomous Wandering 3D Dogs
+    const dogNodes: Array<{
+      root: Mesh;
+      legs: Mesh[];
+      tail: Mesh;
+      targetX: number;
+      targetZ: number;
+      pauseTimer: number;
+    }> = [];
+
+    [
+      { x: -4, z: 3, fur: '#d97706', ear: '#78350f' },
+      { x: 5, z: -4, fur: '#f8fafc', ear: '#334155' },
+    ].forEach((d, idx) => {
+      const dRoot = new Mesh(`dog_${idx}`, scene);
+      dRoot.position.set(d.x, 0, d.z);
+
+      const furMat = new StandardMaterial(`dogFur_${idx}`, scene);
+      furMat.diffuseColor = Color3.FromHexString(d.fur);
+      const earMat = new StandardMaterial(`dogEar_${idx}`, scene);
+      earMat.diffuseColor = Color3.FromHexString(d.ear);
+
+      const body = MeshBuilder.CreateBox(`dogBody_${idx}`, { width: 0.42, height: 0.36, depth: 0.85 }, scene);
+      body.parent = dRoot;
+      body.position.set(0, 0.44, 0);
+      body.material = furMat;
+
+      const head = MeshBuilder.CreateBox(`dogHead_${idx}`, { width: 0.34, height: 0.32, depth: 0.34 }, scene);
+      head.parent = dRoot;
+      head.position.set(0, 0.68, 0.42);
+      head.material = furMat;
+
+      const snout = MeshBuilder.CreateBox(`dogSnout_${idx}`, { width: 0.18, height: 0.14, depth: 0.18 }, scene);
+      snout.parent = head;
+      snout.position.set(0, -0.05, 0.22);
+      snout.material = earMat;
+
+      const earL = MeshBuilder.CreateBox(`dogEarL_${idx}`, { width: 0.08, height: 0.2, depth: 0.12 }, scene);
+      earL.parent = head;
+      earL.position.set(-0.18, 0.05, -0.02);
+      earL.material = earMat;
+
+      const earR = MeshBuilder.CreateBox(`dogEarR_${idx}`, { width: 0.08, height: 0.2, depth: 0.12 }, scene);
+      earR.parent = head;
+      earR.position.set(0.18, 0.05, -0.02);
+      earR.material = earMat;
+
+      const tail = MeshBuilder.CreateBox(`dogTail_${idx}`, { width: 0.08, height: 0.08, depth: 0.34 }, scene);
+      tail.parent = dRoot;
+      tail.setPivotPoint(new Vector3(0, 0, -0.15));
+      tail.position.set(0, 0.6, -0.5);
+      tail.rotation.x = 0.5;
+      tail.material = furMat;
+
+      const legs: Mesh[] = [];
+      [
+        [-0.14, 0.28],
+        [0.14, 0.28],
+        [-0.14, -0.28],
+        [0.14, -0.28],
+      ].forEach(([lx, lz], lIdx) => {
+        const leg = MeshBuilder.CreateCylinder(`dogLeg_${idx}_${lIdx}`, { height: 0.32, diameter: 0.11, tessellation: 8 }, scene);
+        leg.parent = dRoot;
+        leg.setPivotPoint(new Vector3(0, 0.16, 0));
+        leg.position.set(lx, 0.16, lz);
+        leg.material = furMat;
+        legs.push(leg);
+      });
+
+      dogNodes.push({
+        root: dRoot,
+        legs,
+        tail,
+        targetX: d.x + (Math.random() - 0.5) * 14,
+        targetZ: d.z + (Math.random() - 0.5) * 14,
+        pauseTimer: Math.random(),
+      });
+    });
 
     // Player 3D Humanoid (Styled after Meshy character: blue shirt, dark jeans, brown hair, glasses)
     const playerChar = createHumanoid(
@@ -589,6 +845,40 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
       t += dt;
       frameCount++;
+
+      // Drift clouds across the sky
+      clouds.forEach((c) => {
+        c.root.position.x += c.speed * dt;
+        if (c.root.position.x > 55) c.root.position.x = -55;
+      });
+
+      // Autonomous wandering & tail-wagging for the 2 dogs
+      dogNodes.forEach((dog, idx) => {
+        dog.tail.rotation.y = Math.sin(t * 10 + idx) * 0.45;
+        if (dog.pauseTimer > 0) {
+          dog.pauseTimer -= dt;
+          dog.legs.forEach((l) => (l.rotation.x *= 0.8));
+        } else {
+          const dx = dog.targetX - dog.root.position.x;
+          const dz = dog.targetZ - dog.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.5) {
+            dog.targetX = (Math.random() - 0.5) * 32;
+            dog.targetZ = (Math.random() - 0.5) * 24;
+            dog.pauseTimer = 0.8 + Math.random() * 1.8;
+          } else {
+            const dogSpeed = 3.2;
+            dog.root.position.x += (dx / dist) * dogSpeed * dt;
+            dog.root.position.z += (dz / dist) * dogSpeed * dt;
+            dog.root.rotation.y = Math.atan2(dx, dz);
+            const swing = Math.sin(t * 12 + idx) * 0.5;
+            dog.legs[0].rotation.x = swing;
+            dog.legs[1].rotation.x = -swing;
+            dog.legs[2].rotation.x = -swing;
+            dog.legs[3].rotation.x = swing;
+          }
+        }
+      });
 
       // Camera-relative movement ONLY via Analog Controller or WASD/Arrows
       const speed = 10;
