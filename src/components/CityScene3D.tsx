@@ -243,7 +243,7 @@ function createHumanoid(
   head.material = skinMat;
   head.isPickable = pickable;
 
-  // Circular Face Disc on Front (+Z) of Spherical Head
+  // Circular Face on Front (+Z) of Spherical Head (CreatePlane with circular alpha mask keeps UVs right-side up)
   const faceTex = new DynamicTexture(`faceTex_${id}`, { width: 256, height: 256 }, scene, true);
   faceTex.hasAlpha = true;
   drawFacialExpression(faceTex, 'Neutral', hasGlasses);
@@ -253,7 +253,7 @@ function createHumanoid(
   faceMat.opacityTexture = faceTex;
   faceMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
 
-  const facePlane = MeshBuilder.CreateDisc(`${id}_face`, { radius: 0.25, tessellation: 24 }, scene);
+  const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.48, height: 0.48 }, scene);
   facePlane.parent = head;
   facePlane.position.z = 0.285;
   facePlane.rotation.y = Math.PI;
@@ -375,6 +375,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       scene
     );
     camera.attachControl(canvas, true);
+    camera.lowerAlphaLimit = null;
+    camera.upperAlphaLimit = null;
     camera.lowerRadiusLimit = 5;
     camera.upperRadiusLimit = 26;
     camera.lowerBetaLimit = 0.25;
@@ -476,10 +478,10 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     cloudMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
     const clouds: Array<{ root: Mesh; speed: number }> = [];
     [
-      { x: -28, y: 24, z: -18, s: 1.2, speed: 0.9 },
-      { x: 10, y: 26, z: -26, s: 1.5, speed: 0.65 },
-      { x: -12, y: 23, z: 20, s: 1.1, speed: 1.1 },
-      { x: 26, y: 25, z: 14, s: 1.35, speed: 0.8 },
+      { x: -24, y: 11, z: -18, s: 1.0, speed: 0.9 },
+      { x: 8, y: 12.5, z: -24, s: 1.25, speed: 0.65 },
+      { x: -10, y: 10.5, z: 18, s: 0.95, speed: 1.1 },
+      { x: 22, y: 12, z: 12, s: 1.15, speed: 0.8 },
     ].forEach((c, idx) => {
       const cRoot = new Mesh(`cloud_${idx}`, scene);
       cRoot.position.set(c.x, c.y, c.z);
@@ -819,8 +821,15 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     });
 
     let isDraggingCam = false;
-    const onCanvasPointerDown = () => { isDraggingCam = true; };
-    const onCanvasPointerUp = () => { isDraggingCam = false; };
+    let lastManualCamTime = 0;
+    const onCanvasPointerDown = () => {
+      isDraggingCam = true;
+      lastManualCamTime = performance.now();
+    };
+    const onCanvasPointerUp = () => {
+      isDraggingCam = false;
+      lastManualCamTime = performance.now();
+    };
     canvas.addEventListener('pointerdown', onCanvasPointerDown);
     window.addEventListener('pointerup', onCanvasPointerUp);
 
@@ -934,8 +943,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         playerChar.armL.rotation.x = -swing * 0.85;
         playerChar.armR.rotation.x = swing * 0.85;
 
-        // Gently auto-align camera behind player when not manually dragging
-        if (!isDraggingCam) {
+        // Gently auto-align camera behind player when walking and not recently rotated manually
+        if (!isDraggingCam && performance.now() - lastManualCamTime > 1500) {
           const desiredAlpha = -playerChar.root.rotation.y - Math.PI / 2;
           let diff = desiredAlpha - camera.alpha;
           while (diff > Math.PI) diff -= Math.PI * 2;
