@@ -104,13 +104,13 @@ export function speakNpcText(
     utter.lang = utter.voice?.lang || 'en-US';
   }
 
-  // If browser doesn't expose gendered voice names, use distinct pitch for male vs female
+  // Keep pitch & rate natural (close to 1.0) so voices sound like real humans, never robotic/translated
   if (matchedGenderVoice) {
-    utter.pitch = gender === 'female' ? 1.05 : 0.92;
+    utter.pitch = gender === 'female' ? 1.03 : 0.96;
   } else {
-    utter.pitch = gender === 'female' ? 1.18 : 0.78;
+    utter.pitch = gender === 'female' ? 1.06 : 0.92;
   }
-  utter.rate = Math.max(0.95, Math.min(1.05, rate));
+  utter.rate = 1.0;
   utter.volume = 1.0;
 
   // Delay speak slightly after cancel() to avoid Chrome/desktop silent-drop bug

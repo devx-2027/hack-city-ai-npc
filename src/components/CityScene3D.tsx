@@ -40,96 +40,101 @@ function drawFacialExpression(tex: DynamicTexture, mood: MoodType, hasGlasses = 
   const ctx = tex.getContext();
   ctx.clearRect(0, 0, 256, 256);
 
-  // Skin background
+  // Circular face background so it fits the spherical head cleanly
   ctx.fillStyle = '#fde68a';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.beginPath();
+  ctx.arc(128, 128, 124, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle circular border
+  ctx.strokeStyle = 'rgba(180, 130, 70, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
 
   // Rosy cheeks for Friendly/Excited
   if (mood === 'Friendly' || mood === 'Excited') {
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
     ctx.beginPath();
     ctx.arc(58, 152, 22, 0, Math.PI * 2);
     ctx.arc(198, 152, 22, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Eyes
+  // Eyes (bold & expressive)
   ctx.fillStyle = '#0f172a';
   if (mood === 'Suspicious') {
-    // Narrowed eyes
-    ctx.fillRect(58, 98, 38, 14);
-    ctx.fillRect(160, 98, 38, 14);
+    ctx.fillRect(54, 96, 44, 16);
+    ctx.fillRect(158, 96, 44, 16);
   } else if (mood === 'Excited') {
-    // Wide bright eyes
     ctx.beginPath();
-    ctx.arc(78, 102, 18, 0, Math.PI * 2);
-    ctx.arc(178, 102, 18, 0, Math.PI * 2);
+    ctx.arc(78, 102, 20, 0, Math.PI * 2);
+    ctx.arc(178, 102, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(84, 96, 6, 0, Math.PI * 2);
-    ctx.arc(184, 96, 6, 0, Math.PI * 2);
+    ctx.arc(84, 95, 7, 0, Math.PI * 2);
+    ctx.arc(184, 95, 7, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.beginPath();
-    ctx.arc(78, 104, 14, 0, Math.PI * 2);
-    ctx.arc(178, 104, 14, 0, Math.PI * 2);
+    ctx.arc(78, 104, 17, 0, Math.PI * 2);
+    ctx.arc(178, 104, 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(82, 99, 4, 0, Math.PI * 2);
-    ctx.arc(182, 99, 4, 0, Math.PI * 2);
+    ctx.arc(83, 98, 6, 0, Math.PI * 2);
+    ctx.arc(183, 98, 6, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Eyebrows
+  // Eyebrows (bold)
   ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 12;
   ctx.beginPath();
   if (mood === 'Angry') {
-    ctx.moveTo(52, 70);
-    ctx.lineTo(104, 88);
-    ctx.moveTo(204, 70);
-    ctx.lineTo(152, 88);
+    ctx.moveTo(48, 66);
+    ctx.lineTo(106, 88);
+    ctx.moveTo(208, 66);
+    ctx.lineTo(150, 88);
   } else if (mood === 'Suspicious') {
-    ctx.moveTo(52, 80);
-    ctx.lineTo(102, 80);
-    ctx.moveTo(154, 72);
-    ctx.lineTo(204, 82);
+    ctx.moveTo(48, 80);
+    ctx.lineTo(104, 80);
+    ctx.moveTo(152, 70);
+    ctx.lineTo(208, 82);
   } else {
-    ctx.moveTo(56, 74);
-    ctx.lineTo(100, 70);
-    ctx.moveTo(156, 70);
-    ctx.lineTo(200, 74);
+    ctx.moveTo(52, 72);
+    ctx.lineTo(102, 66);
+    ctx.moveTo(154, 66);
+    ctx.lineTo(204, 72);
   }
   ctx.stroke();
 
-  // Mouth
+  // Mouth (bold & clear)
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 12;
   ctx.beginPath();
   if (mood === 'Friendly') {
-    ctx.arc(128, 152, 36, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.arc(128, 148, 40, 0.15 * Math.PI, 0.85 * Math.PI);
   } else if (mood === 'Excited') {
     ctx.fillStyle = '#be123c';
-    ctx.arc(128, 155, 36, 0, Math.PI);
+    ctx.arc(128, 152, 40, 0, Math.PI);
     ctx.fill();
   } else if (mood === 'Angry') {
-    ctx.arc(128, 198, 34, 1.15 * Math.PI, 1.85 * Math.PI);
+    ctx.arc(128, 204, 38, 1.15 * Math.PI, 1.85 * Math.PI);
   } else if (mood === 'Suspicious') {
-    ctx.moveTo(92, 174);
-    ctx.lineTo(164, 166);
+    ctx.moveTo(88, 176);
+    ctx.lineTo(168, 166);
   } else {
-    ctx.moveTo(96, 170);
-    ctx.lineTo(160, 170);
+    ctx.moveTo(92, 172);
+    ctx.lineTo(164, 172);
   }
   ctx.stroke();
 
   if (hasGlasses) {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 8;
-    ctx.strokeRect(44, 78, 68, 48);
-    ctx.strokeRect(144, 78, 68, 48);
+    ctx.strokeRect(42, 76, 70, 50);
+    ctx.strokeRect(144, 76, 70, 50);
     ctx.beginPath();
     ctx.moveTo(112, 100);
     ctx.lineTo(144, 100);
@@ -238,17 +243,19 @@ function createHumanoid(
   head.material = skinMat;
   head.isPickable = pickable;
 
-  // Face Plate on Front (+Z) of Head
+  // Circular Face Disc on Front (+Z) of Spherical Head
   const faceTex = new DynamicTexture(`faceTex_${id}`, { width: 256, height: 256 }, scene, true);
+  faceTex.hasAlpha = true;
   drawFacialExpression(faceTex, 'Neutral', hasGlasses);
   const faceMat = new StandardMaterial(`faceMat_${id}`, scene);
   faceMat.diffuseTexture = faceTex;
   faceMat.emissiveTexture = faceTex;
-  faceMat.emissiveColor = new Color3(0.32, 0.32, 0.32);
+  faceMat.opacityTexture = faceTex;
+  faceMat.emissiveColor = new Color3(0.4, 0.4, 0.4);
 
-  const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.44, height: 0.44 }, scene);
+  const facePlane = MeshBuilder.CreateDisc(`${id}_face`, { radius: 0.25, tessellation: 24 }, scene);
   facePlane.parent = head;
-  facePlane.position.z = 0.26;
+  facePlane.position.z = 0.285;
   facePlane.rotation.y = Math.PI;
   facePlane.material = faceMat;
   facePlane.isPickable = pickable;
@@ -830,9 +837,11 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
       keys[e.key.toLowerCase()] = true;
+      keys['shift'] = e.shiftKey;
     };
     const onKeyUp = (e: KeyboardEvent) => {
       keys[e.key.toLowerCase()] = false;
+      keys['shift'] = e.shiftKey;
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -880,8 +889,9 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         }
       });
 
-      // Camera-relative movement ONLY via Analog Controller or WASD/Arrows
-      const speed = 10;
+      // Camera-relative movement ONLY via Analog Controller or WASD/Arrows (Hold Shift to Sprint)
+      const isSprinting = Boolean(keys['shift']);
+      const speed = isSprinting ? 18 : 10;
       let inputRight = touchMoveRef?.current.x || 0;
       let inputForward = touchMoveRef?.current.z || 0;
       if (keys['w'] || keys['arrowup']) inputForward += 1;
@@ -915,12 +925,14 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       const moveSpeed = Math.hypot(vx, vz);
       if (moveSpeed > 0.5) {
         playerChar.root.rotation.y = Math.atan2(vx, vz);
-        // Smooth walking animation for legs and arms
-        const swing = Math.sin(t * 10) * 0.55;
+        // Smooth walking / sprinting animation for legs and arms
+        const animFreq = isSprinting ? 16 : 10;
+        const animAmp = isSprinting ? 0.8 : 0.55;
+        const swing = Math.sin(t * animFreq) * animAmp;
         playerChar.legL.rotation.x = swing;
         playerChar.legR.rotation.x = -swing;
-        playerChar.armL.rotation.x = -swing * 0.8;
-        playerChar.armR.rotation.x = swing * 0.8;
+        playerChar.armL.rotation.x = -swing * 0.85;
+        playerChar.armR.rotation.x = swing * 0.85;
 
         // Gently auto-align camera behind player when not manually dragging
         if (!isDraggingCam) {

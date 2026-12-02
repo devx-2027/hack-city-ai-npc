@@ -12,6 +12,7 @@ import {
 
 export interface LlmNpcResponse {
   reply: string;
+  spokenReply: string;
   mood: MoodType;
   trustDelta: number;
   memoryFact: string | null;
@@ -75,7 +76,8 @@ Respond in character as ${npc.name}. Keep your reply concise (1-3 sentences), na
 LANGUAGE RULE: Automatically detect the language/style of the player's message (English, Hindi, or Hinglish) and reply in the EXACT SAME language and script/style. If they write in Hinglish, reply in natural Hinglish; if in Hindi (Devanagari), reply in Hindi; if in English, reply in English.
 Return ONLY a valid JSON object (no markdown fences) with this exact schema:
 {
-  "reply": "your in-character spoken response",
+  "reply": "your in-character response matching the player's language/script (English, Hindi, or Hinglish)",
+  "spokenReply": "same response optimized for natural human speech: if Hinglish/Hindi, write in natural Devanagari Hindi so TTS pronounces it like a native speaker; if English, write natural conversational English",
   "mood": "Friendly" | "Neutral" | "Suspicious" | "Excited" | "Angry",
   "trustDelta": integer between -15 and 15,
   "memoryFact": "short 1-sentence fact worth remembering long-term about the player, or null",
@@ -101,14 +103,17 @@ function parseLlmJson(raw: string): LlmNpcResponse {
 
     return {
       reply: String(parsed.reply || '...'),
+      spokenReply: String(parsed.spokenReply || parsed.reply || '...'),
       mood,
       trustDelta,
       memoryFact: parsed.memoryFact ? String(parsed.memoryFact) : null,
       sharedEvent: parsed.sharedEvent ? String(parsed.sharedEvent) : null,
     };
   } catch {
+    const fallback = cleaned.slice(0, 300) || 'I hear you.';
     return {
-      reply: cleaned.slice(0, 300) || 'I hear you.',
+      reply: fallback,
+      spokenReply: fallback,
       mood: 'Neutral',
       trustDelta: 1,
       memoryFact: null,

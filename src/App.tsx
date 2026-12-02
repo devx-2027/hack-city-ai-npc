@@ -150,7 +150,7 @@ export function App() {
 
       playSfx('message');
       const gender = selectedNpcId === 'sophia' ? 'female' : 'male';
-      speakNpcText(result.reply, npc.voicePitch, npc.voiceRate, config.voiceEnabled, gender);
+      speakNpcText(result.spokenReply || result.reply, npc.voicePitch, npc.voiceRate, config.voiceEnabled, gender);
     } catch (err) {
       playSfx('alert');
       setError(err instanceof Error ? err.message : 'Failed to reach AI');
