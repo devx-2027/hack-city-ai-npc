@@ -417,6 +417,36 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     plazaMat.diffuseColor = Color3.FromHexString('#cbd5e1');
     plaza.material = plazaMat;
 
+    // 🌿 Wind-swaying 3D Grass Tufts across all green land (avoiding roads, plaza, and houses)
+    const grassMat = new StandardMaterial('grassMat', scene);
+    grassMat.diffuseColor = Color3.FromHexString('#65a30d');
+    grassMat.emissiveColor = Color3.FromHexString('#365314').scale(0.35);
+    grassMat.backFaceCulling = false;
+
+    const grassMaster = MeshBuilder.CreateBox('grassMaster', { width: 0.14, height: 0.55, depth: 0.04 }, scene);
+    grassMaster.setPivotPoint(new Vector3(0, -0.275, 0));
+    grassMaster.material = grassMat;
+    grassMaster.isVisible = false;
+
+    const grassBlades: Array<{ mesh: ReturnType<typeof grassMaster.createInstance>; phase: number; baseRotY: number }> = [];
+    for (let gx = -36; gx <= 36; gx += 3.2) {
+      for (let gz = -36; gz <= 36; gz += 3.2) {
+        const px = gx + (Math.random() - 0.5) * 2.0;
+        const pz = gz + (Math.random() - 0.5) * 2.0;
+        // Skip main roads, central plaza, and house connecting roads
+        if (Math.abs(px) < 4.5 || Math.abs(pz) < 4.5) continue;
+        if (Math.hypot(px, pz) < 10.8) continue;
+        if (Math.abs(Math.abs(px) - 23) < 4.5) continue;
+
+        const blade = grassMaster.createInstance(`grass_${grassBlades.length}`);
+        const baseRotY = Math.random() * Math.PI;
+        blade.position.set(px, 0.25, pz);
+        blade.rotation.y = baseRotY;
+        blade.scaling.set(0.9 + Math.random() * 0.6, 0.7 + Math.random() * 0.7, 1);
+        grassBlades.push({ mesh: blade, phase: px * 0.25 + pz * 0.25, baseRotY });
+      }
+    }
+
     // 🗿 Moai-style City Statue in the center of the white plaza circle
     const stoneMat = new StandardMaterial('statueStoneMat', scene);
     stoneMat.diffuseColor = Color3.FromHexString('#64748b');
@@ -869,6 +899,13 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         c.root.position.x += c.speed * dt;
         if (c.root.position.x > 55) c.root.position.x = -55;
       });
+
+      // Sway grass tufts gently with the wind
+      for (let i = 0; i < grassBlades.length; i++) {
+        const g = grassBlades[i];
+        g.mesh.rotation.z = Math.sin(t * 2.4 + g.phase) * 0.22;
+        g.mesh.rotation.x = Math.cos(t * 1.8 + g.phase) * 0.1;
+      }
 
       // Autonomous wandering & tail-wagging for the 2 dogs
       dogNodes.forEach((dog, idx) => {
