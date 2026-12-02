@@ -68,7 +68,6 @@ export function speakNpcText(
   gender: 'male' | 'female' = 'female'
 ) {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
 
   const isHindi = /[\u0900-\u097F]/.test(text);
@@ -112,8 +111,15 @@ export function speakNpcText(
     utter.pitch = gender === 'female' ? 1.18 : 0.78;
   }
   utter.rate = Math.max(0.95, Math.min(1.05, rate));
-  utter.volume = 0.95;
-  window.speechSynthesis.speak(utter);
+  utter.volume = 1.0;
+
+  // Delay speak slightly after cancel() to avoid Chrome/desktop silent-drop bug
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    window.speechSynthesis.cancel();
+    setTimeout(() => window.speechSynthesis.speak(utter), 60);
+  } else {
+    window.speechSynthesis.speak(utter);
+  }
 }
 
 export function stopSpeaking() {

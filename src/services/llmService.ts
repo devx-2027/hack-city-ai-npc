@@ -90,20 +90,31 @@ function parseLlmJson(raw: string): LlmNpcResponse {
     .replace(/```\s*$/i, '')
     .trim();
 
-  const parsed = JSON.parse(cleaned);
-  const mood: MoodType = VALID_MOODS.includes(parsed.mood) ? parsed.mood : 'Neutral';
-  const trustDelta =
-    typeof parsed.trustDelta === 'number'
-      ? Math.max(-15, Math.min(15, Math.round(parsed.trustDelta)))
-      : 0;
+  try {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : cleaned);
+    const mood: MoodType = VALID_MOODS.includes(parsed.mood) ? parsed.mood : 'Neutral';
+    const trustDelta =
+      typeof parsed.trustDelta === 'number'
+        ? Math.max(-15, Math.min(15, Math.round(parsed.trustDelta)))
+        : 0;
 
-  return {
-    reply: String(parsed.reply || '...'),
-    mood,
-    trustDelta,
-    memoryFact: parsed.memoryFact ? String(parsed.memoryFact) : null,
-    sharedEvent: parsed.sharedEvent ? String(parsed.sharedEvent) : null,
-  };
+    return {
+      reply: String(parsed.reply || '...'),
+      mood,
+      trustDelta,
+      memoryFact: parsed.memoryFact ? String(parsed.memoryFact) : null,
+      sharedEvent: parsed.sharedEvent ? String(parsed.sharedEvent) : null,
+    };
+  } catch {
+    return {
+      reply: cleaned.slice(0, 300) || 'I hear you.',
+      mood: 'Neutral',
+      trustDelta: 1,
+      memoryFact: null,
+      sharedEvent: null,
+    };
+  }
 }
 
 export async function generateNpcReply(
@@ -120,30 +131,39 @@ export async function generateNpcReply(
   const prompt = buildPrompt(npc, state, recentChat, playerMessage);
 
   if (config.provider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-      config.apiKey.trim()
-    )}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.8,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    let lastError = 'Gemini API request failed';
 
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`);
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        config.apiKey.trim()
+      )}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.8,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return parseLlmJson(text);
+      } else {
+        const errText = await res.text();
+        lastError = `Gemini (${model}, ${res.status}): ${errText.slice(0, 140)}`;
+        // Only fallback to next model on 404/400 model-not-found or 429 quota; stop on 401/403 invalid key
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(lastError);
+        }
+      }
     }
-
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error('Empty response from Gemini API');
-    return parseLlmJson(text);
+    throw new Error(lastError);
   }
 
   // Groq provider
