@@ -36,7 +36,7 @@ const MOOD_COLORS: Record<MoodType, Color3> = {
   Angry: Color3.FromHexString('#dc2626'),
 };
 
-function drawFacialExpression(tex: DynamicTexture, mood: MoodType) {
+function drawFacialExpression(tex: DynamicTexture, mood: MoodType, hasGlasses = false) {
   const ctx = tex.getContext();
   ctx.clearRect(0, 0, 256, 256);
 
@@ -125,6 +125,17 @@ function drawFacialExpression(tex: DynamicTexture, mood: MoodType) {
   }
   ctx.stroke();
 
+  if (hasGlasses) {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(44, 78, 68, 48);
+    ctx.strokeRect(144, 78, 68, 48);
+    ctx.beginPath();
+    ctx.moveTo(112, 100);
+    ctx.lineTo(144, 100);
+    ctx.stroke();
+  }
+
   tex.update();
 }
 
@@ -161,8 +172,17 @@ function createHumanoid(
   shirtHex: string,
   hairHex: string,
   pos: Vector3,
-  pickable: boolean
-): { root: Mesh; faceTex: DynamicTexture } {
+  pickable: boolean,
+  pantsHex = '#1e293b',
+  hasGlasses = false
+): {
+  root: Mesh;
+  faceTex: DynamicTexture;
+  legL: Mesh;
+  legR: Mesh;
+  armL: Mesh;
+  armR: Mesh;
+} {
   const root = new Mesh(`char_${id}`, scene);
   root.position = pos.clone();
 
@@ -173,15 +193,15 @@ function createHumanoid(
   skinMat.diffuseColor = Color3.FromHexString('#fde68a');
 
   const pantsMat = new StandardMaterial(`pants_${id}`, scene);
-  pantsMat.diffuseColor = Color3.FromHexString('#1e293b');
+  pantsMat.diffuseColor = Color3.FromHexString(pantsHex);
 
   const hairMat = new StandardMaterial(`hair_${id}`, scene);
   hairMat.diffuseColor = Color3.FromHexString(hairHex);
 
   // Torso
-  const torso = MeshBuilder.CreateBox(`${id}_torso`, { width: 0.75, height: 0.9, depth: 0.42 }, scene);
+  const torso = MeshBuilder.CreateBox(`${id}_torso`, { width: 0.72, height: 0.88, depth: 0.4 }, scene);
   torso.parent = root;
-  torso.position.y = 1.25;
+  torso.position.y = 1.26;
   torso.material = shirtMat;
   torso.isPickable = pickable;
 
@@ -194,7 +214,7 @@ function createHumanoid(
 
   // Face Plate on Front (+Z) of Head
   const faceTex = new DynamicTexture(`faceTex_${id}`, { width: 256, height: 256 }, scene, true);
-  drawFacialExpression(faceTex, 'Neutral');
+  drawFacialExpression(faceTex, 'Neutral', hasGlasses);
   const faceMat = new StandardMaterial(`faceMat_${id}`, scene);
   faceMat.diffuseTexture = faceTex;
   faceMat.emissiveTexture = faceTex;
@@ -203,44 +223,56 @@ function createHumanoid(
   const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.54, height: 0.54 }, scene);
   facePlane.parent = head;
   facePlane.position.z = 0.285;
-  facePlane.rotation.y = Math.PI; // face outward (+Z)
+  facePlane.rotation.y = Math.PI;
   facePlane.material = faceMat;
   facePlane.isPickable = pickable;
 
-  // Hair / Hat
-  const hair = MeshBuilder.CreateBox(`${id}_hair`, { width: 0.6, height: 0.18, depth: 0.6 }, scene);
+  // Hair / Hat (plus back hair for long-hair style when glasses/player)
+  const hair = MeshBuilder.CreateBox(`${id}_hair`, { width: 0.62, height: 0.22, depth: 0.62 }, scene);
   hair.parent = root;
   hair.position.y = 2.34;
   hair.material = hairMat;
   hair.isPickable = pickable;
 
-  // Legs
-  const legL = MeshBuilder.CreateBox(`${id}_legL`, { width: 0.28, height: 0.8, depth: 0.3 }, scene);
+  if (hasGlasses) {
+    const backHair = MeshBuilder.CreateBox(`${id}_backHair`, { width: 0.62, height: 0.56, depth: 0.22 }, scene);
+    backHair.parent = root;
+    backHair.position.set(0, 2.0, -0.24);
+    backHair.material = hairMat;
+    backHair.isPickable = pickable;
+  }
+
+  // Legs (pivoted at hip y = 0.8 for walking swing)
+  const legL = MeshBuilder.CreateBox(`${id}_legL`, { width: 0.26, height: 0.8, depth: 0.28 }, scene);
   legL.parent = root;
-  legL.position.set(-0.2, 0.4, 0);
+  legL.setPivotPoint(new Vector3(0, 0.4, 0));
+  legL.position.set(-0.19, 0.4, 0);
   legL.material = pantsMat;
   legL.isPickable = pickable;
 
-  const legR = MeshBuilder.CreateBox(`${id}_legR`, { width: 0.28, height: 0.8, depth: 0.3 }, scene);
+  const legR = MeshBuilder.CreateBox(`${id}_legR`, { width: 0.26, height: 0.8, depth: 0.28 }, scene);
   legR.parent = root;
-  legR.position.set(0.2, 0.4, 0);
+  legR.setPivotPoint(new Vector3(0, 0.4, 0));
+  legR.position.set(0.19, 0.4, 0);
   legR.material = pantsMat;
   legR.isPickable = pickable;
 
-  // Arms
-  const armL = MeshBuilder.CreateBox(`${id}_armL`, { width: 0.22, height: 0.78, depth: 0.24 }, scene);
+  // Arms (pivoted at shoulder y = 1.62 for walking swing)
+  const armL = MeshBuilder.CreateBox(`${id}_armL`, { width: 0.2, height: 0.74, depth: 0.22 }, scene);
   armL.parent = root;
-  armL.position.set(-0.52, 1.25, 0);
+  armL.setPivotPoint(new Vector3(0, 0.37, 0));
+  armL.position.set(-0.48, 1.28, 0);
   armL.material = shirtMat;
   armL.isPickable = pickable;
 
-  const armR = MeshBuilder.CreateBox(`${id}_armR`, { width: 0.22, height: 0.78, depth: 0.24 }, scene);
+  const armR = MeshBuilder.CreateBox(`${id}_armR`, { width: 0.2, height: 0.74, depth: 0.22 }, scene);
   armR.parent = root;
-  armR.position.set(0.52, 1.25, 0);
+  armR.setPivotPoint(new Vector3(0, 0.37, 0));
+  armR.position.set(0.48, 1.28, 0);
   armR.material = shirtMat;
   armR.isPickable = pickable;
 
-  return { root, faceTex };
+  return { root, faceTex, legL, legR, armL, armR };
 }
 
 export const CityScene3D: React.FC<CityScene3DProps> = ({
@@ -353,8 +385,17 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
     const cameraBlockers: Mesh[] = [];
 
-    // Player 3D Humanoid
-    const playerChar = createHumanoid(scene, 'player', '#0284c7', '#0f172a', new Vector3(0, 0, 10), false);
+    // Player 3D Humanoid (Styled after Meshy character: blue shirt, dark jeans, brown hair, glasses)
+    const playerChar = createHumanoid(
+      scene,
+      'player',
+      '#60a5fa',
+      '#5c2d16',
+      new Vector3(0, 0, 10),
+      false,
+      '#1e3a8a',
+      true
+    );
     createNameplate(scene, 'YOU', '#38bdf8', playerChar.root, 2.85);
 
     const playerBody = new CANNON.Body({
@@ -366,24 +407,23 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     });
     world.addBody(playerBody);
 
-    // Load Cartoon City GLB Models + Exact Bounding-Box Solid Colliders
+    // Load ONLY Cars & Trees (Buildings removed as requested)
     const cityPlacements: Array<{
       file: string;
       pos: [number, number, number];
       rotY?: number;
       scale?: number;
     }> = [
-      { file: 'Fountain_03.glb', pos: [0, 0.05, 0], scale: 0.9 },
-      { file: 'Eco_Building_Grid.glb', pos: [-22, 0, -14], rotY: 0, scale: 1.0 },
-      { file: 'Eco_Building_Slope.glb', pos: [22, 0, -14], rotY: Math.PI / 2, scale: 1.0 },
-      { file: 'Eco_Building_Terrace.glb', pos: [-22, 0, 16], rotY: -Math.PI / 2, scale: 1.0 },
-      { file: 'Regular_Building_TwistedTower_Large.glb', pos: [24, 0, 18], rotY: Math.PI, scale: 0.85 },
-      { file: 'Bus_Stop_02.glb', pos: [11, 0, 10], rotY: -Math.PI / 2, scale: 1.0 },
-      { file: 'Futuristic_Car_1.glb', pos: [-10, 0, 14], rotY: Math.PI / 4, scale: 1.0 },
+      { file: 'Futuristic_Car_1.glb', pos: [-10, 0, 10], rotY: Math.PI / 4, scale: 1.0 },
       { file: 'Car_06.glb', pos: [12, 0, -9], rotY: -Math.PI / 3, scale: 1.0 },
-      { file: 'Palm_03.glb', pos: [-8, 0, -8], scale: 1.0 },
-      { file: 'Palm_03.glb', pos: [8, 0, -8], scale: 1.0 },
-      { file: 'Palm_03.glb', pos: [-8, 0, 8], scale: 1.0 },
+      { file: 'Futuristic_Car_1.glb', pos: [14, 0, 11], rotY: -Math.PI / 2, scale: 1.0 },
+      { file: 'Car_06.glb', pos: [-14, 0, -10], rotY: Math.PI / 6, scale: 1.0 },
+      { file: 'Palm_03.glb', pos: [-8, 0, -8], scale: 0.45 },
+      { file: 'Palm_03.glb', pos: [8, 0, -8], scale: 0.45 },
+      { file: 'Palm_03.glb', pos: [-8, 0, 8], scale: 0.45 },
+      { file: 'Palm_03.glb', pos: [8, 0, 8], scale: 0.45 },
+      { file: 'Bush_06.glb', pos: [-5, 0, -6], scale: 0.6 },
+      { file: 'Bush_06.glb', pos: [5, 0, -6], scale: 0.6 },
     ];
 
     cityPlacements.forEach((item) => {
@@ -427,7 +467,19 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       sophia: 'Neutral',
       marcus: 'Suspicious',
     };
-    const npcNodes: Array<{ id: NpcId; root: Mesh; faceTex: DynamicTexture }> = [];
+    const npcNodes: Array<{
+      id: NpcId;
+      root: Mesh;
+      faceTex: DynamicTexture;
+      legL: Mesh;
+      legR: Mesh;
+      armL: Mesh;
+      armR: Mesh;
+      ring: Mesh;
+      targetX: number;
+      targetZ: number;
+      pauseTimer: number;
+    }> = [];
 
     const hairColors: Record<NpcId, string> = {
       alex: '#78350f',
@@ -437,15 +489,19 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
     NPC_LIST.forEach((npc) => {
       const pos = new Vector3(npc.position.x, 0, npc.position.z);
-      const { root, faceTex } = createHumanoid(scene, npc.id, npc.accentColor, hairColors[npc.id], pos, true);
+      const { root, faceTex, legL, legR, armL, armR } = createHumanoid(
+        scene,
+        npc.id,
+        npc.accentColor,
+        hairColors[npc.id],
+        pos,
+        true
+      );
       createNameplate(scene, npc.name, npc.accentColor, root, 2.95);
 
       const initialMood = npcStatesRef.current[npc.id]?.mood || 'Neutral';
       npcMoodCache[npc.id] = initialMood;
       drawFacialExpression(faceTex, initialMood);
-
-      // Solid collider for NPC so player doesn't walk right through them
-      addSolidBoxCollider(npc.position.x, 1.2, npc.position.z, 0.55, 1.2, 0.55);
 
       const ring = MeshBuilder.CreateTorus(
         `npcRing_${npc.id}`,
@@ -458,8 +514,26 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       ring.material = ringMat;
 
       npcAuras[npc.id] = ringMat;
-      npcNodes.push({ id: npc.id, root, faceTex });
+      npcNodes.push({
+        id: npc.id,
+        root,
+        faceTex,
+        legL,
+        legR,
+        armL,
+        armR,
+        ring,
+        targetX: npc.position.x + (Math.random() - 0.5) * 10,
+        targetZ: npc.position.z + (Math.random() - 0.5) * 10,
+        pauseTimer: Math.random() * 1.5,
+      });
     });
+
+    let isDraggingCam = false;
+    const onCanvasPointerDown = () => { isDraggingCam = true; };
+    const onCanvasPointerUp = () => { isDraggingCam = false; };
+    canvas.addEventListener('pointerdown', onCanvasPointerDown);
+    window.addEventListener('pointerup', onCanvasPointerUp);
 
     // Select NPC on click; NEVER move player on screen tap
     scene.onPointerDown = (_evt, pickResult) => {
@@ -522,8 +596,29 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       playerBody.position.z = Math.max(-40, Math.min(40, playerBody.position.z));
 
       playerChar.root.position.set(playerBody.position.x, 0, playerBody.position.z);
-      if (Math.hypot(vx, vz) > 0.5) {
+      const moveSpeed = Math.hypot(vx, vz);
+      if (moveSpeed > 0.5) {
         playerChar.root.rotation.y = Math.atan2(vx, vz);
+        // Smooth walking animation for legs and arms
+        const swing = Math.sin(t * 10) * 0.55;
+        playerChar.legL.rotation.x = swing;
+        playerChar.legR.rotation.x = -swing;
+        playerChar.armL.rotation.x = -swing * 0.8;
+        playerChar.armR.rotation.x = swing * 0.8;
+
+        // Gently auto-align camera behind player when not manually dragging
+        if (!isDraggingCam) {
+          const desiredAlpha = -playerChar.root.rotation.y - Math.PI / 2;
+          let diff = desiredAlpha - camera.alpha;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          camera.alpha += diff * Math.min(1, dt * 1.4);
+        }
+      } else {
+        playerChar.legL.rotation.x *= 0.8;
+        playerChar.legR.rotation.x *= 0.8;
+        playerChar.armL.rotation.x *= 0.8;
+        playerChar.armR.rotation.x *= 0.8;
       }
       camera.target.set(playerChar.root.position.x, 1.8, playerChar.root.position.z);
 
@@ -539,10 +634,9 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         }
       }
 
-      // Update NPC facial expressions, facing, and proximity auto-select
+      // Update NPC wandering, walking animation, facial expressions, and proximity auto-select
       let nearNpc: NpcId | null = null;
       npcNodes.forEach((item, idx) => {
-        item.root.position.y = Math.sin(t * 2 + idx) * 0.04;
         const mood = npcStatesRef.current[item.id]?.mood || 'Neutral';
         npcAuras[item.id].emissiveColor = MOOD_COLORS[mood];
 
@@ -551,15 +645,48 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           drawFacialExpression(item.faceTex, mood);
         }
 
-        const dx = playerChar.root.position.x - item.root.position.x;
-        const dz = playerChar.root.position.z - item.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 6) {
-          item.root.rotation.y = Math.atan2(dx, dz);
-        }
-        if (dist < 3.6) {
+        const dxP = playerChar.root.position.x - item.root.position.x;
+        const dzP = playerChar.root.position.z - item.root.position.z;
+        const distP = Math.hypot(dxP, dzP);
+        if (distP < 3.6) {
           nearNpc = item.id;
         }
+
+        // Pause wandering if talking or player is close; otherwise wander autonomously
+        if (distP < 4.2 || selectedNpcRef.current === item.id) {
+          item.root.rotation.y = Math.atan2(dxP, dzP);
+          item.legL.rotation.x *= 0.8;
+          item.legR.rotation.x *= 0.8;
+          item.armL.rotation.x *= 0.8;
+          item.armR.rotation.x *= 0.8;
+        } else if (item.pauseTimer > 0) {
+          item.pauseTimer -= dt;
+          item.legL.rotation.x *= 0.8;
+          item.legR.rotation.x *= 0.8;
+          item.armL.rotation.x *= 0.8;
+          item.armR.rotation.x *= 0.8;
+        } else {
+          const dxT = item.targetX - item.root.position.x;
+          const dzT = item.targetZ - item.root.position.z;
+          const distT = Math.hypot(dxT, dzT);
+          if (distT < 0.6) {
+            item.targetX = (Math.random() - 0.5) * 28;
+            item.targetZ = (Math.random() - 0.5) * 18;
+            item.pauseTimer = 1.2 + Math.random() * 2.0;
+          } else {
+            const npcSpeed = 2.6;
+            item.root.position.x += (dxT / distT) * npcSpeed * dt;
+            item.root.position.z += (dzT / distT) * npcSpeed * dt;
+            item.root.rotation.y = Math.atan2(dxT, dzT);
+            const swing = Math.sin(t * 7 + idx) * 0.45;
+            item.legL.rotation.x = swing;
+            item.legR.rotation.x = -swing;
+            item.armL.rotation.x = -swing * 0.75;
+            item.armR.rotation.x = swing * 0.75;
+          }
+        }
+
+        item.ring.position.set(item.root.position.x, 0.08, item.root.position.z);
       });
 
       if (nearNpc && nearNpc !== lastAutoNpc) {
@@ -593,6 +720,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+      window.removeEventListener('pointerup', onCanvasPointerUp);
       scene.dispose();
       engine.dispose();
     };

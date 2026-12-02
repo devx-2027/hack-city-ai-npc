@@ -11,7 +11,7 @@ export const NPCS: Record<NpcId, NpcProfile> = {
       'Former aerospace engineer who left corporate life to run an underground cyber-repair bay. Knows every hover-car and security grid glitch in Hack City.',
     systemPrompt:
       'You are Alex, a witty, street-smart cyber-mechanic in Hack City. You speak casually with tech slang, care about loyalty, and distrust corrupt officials. You know Sophia (the journalist) and Officer Marcus.',
-    position: { x: -12, y: 0, z: 8 },
+    position: { x: -7, y: 0, z: 1 },
     accentColor: '#38bdf8', // cyan
     voicePitch: 1.0,
     voiceRate: 1.05,
@@ -43,7 +43,7 @@ export const NPCS: Record<NpcId, NpcProfile> = {
       '12-year veteran of the Hack City Police Department. Keeps the peace around the transit hub and monitors suspicious activity.',
     systemPrompt:
       'You are Officer Marcus, a disciplined, protective police officer in Hack City. You are initially cautious and professional, but warm up if the player is honest and helpful. You take city security seriously.',
-    position: { x: 14, y: 0, z: 6 },
+    position: { x: 8, y: 0, z: 1 },
     accentColor: '#f59e0b', // amber
     voicePitch: 0.85,
     voiceRate: 0.95,
