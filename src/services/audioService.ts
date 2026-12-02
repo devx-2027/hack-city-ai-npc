@@ -52,13 +52,59 @@ export function playSfx(type: 'interact' | 'message' | 'alert') {
   }
 }
 
-export function speakNpcText(text: string, pitch = 1.0, rate = 1.0, enabled = true) {
+export function speakNpcText(
+  text: string,
+  pitch = 1.0,
+  rate = 1.0,
+  enabled = true,
+  gender: 'male' | 'female' = 'female'
+) {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
-  utter.pitch = pitch;
-  utter.rate = rate;
-  utter.volume = 0.9;
+
+  const isHindi = /[\u0900-\u097F]/.test(text);
+  const voices = window.speechSynthesis.getVoices();
+  const genderPattern =
+    gender === 'female'
+      ? /female|woman|samantha|victoria|karen|zira|heera|kalpana|lekha|aditi|neerja|swara|aria|jenny/i
+      : /male|man|daniel|david|alex|rishi|prabhat|hemant|madhur|guy|ryan|christopher/i;
+
+  let matchedGenderVoice = false;
+  if (isHindi) {
+    utter.lang = 'hi-IN';
+    const hiVoices = voices.filter((v) => v.lang.startsWith('hi'));
+    const byName = hiVoices.find((v) => genderPattern.test(v.name));
+    if (byName) {
+      utter.voice = byName;
+      matchedGenderVoice = true;
+    } else if (hiVoices.length > 1) {
+      utter.voice = gender === 'female' ? hiVoices[0] : hiVoices[1];
+    } else if (hiVoices[0]) {
+      utter.voice = hiVoices[0];
+    }
+  } else {
+    utter.lang = 'en-IN';
+    const enVoices = voices.filter((v) => v.lang.startsWith('en'));
+    const byName = enVoices.find((v) => genderPattern.test(v.name));
+    if (byName) {
+      utter.voice = byName;
+      matchedGenderVoice = true;
+    } else if (enVoices.length > 1) {
+      utter.voice = gender === 'female' ? enVoices[0] : enVoices[1];
+    } else if (enVoices[0]) {
+      utter.voice = enVoices[0];
+    }
+  }
+
+  // If browser doesn't expose gendered voice names, use distinct pitch for male vs female
+  if (matchedGenderVoice) {
+    utter.pitch = gender === 'female' ? 1.05 : 0.92;
+  } else {
+    utter.pitch = gender === 'female' ? 1.18 : 0.78;
+  }
+  utter.rate = Math.max(0.95, Math.min(1.05, rate));
+  utter.volume = 0.95;
   window.speechSynthesis.speak(utter);
 }
 

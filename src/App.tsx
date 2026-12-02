@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Brain, Settings, MessageSquare, Compass } from 'lucide-react';
-import { CityScene2D } from './components/CityScene2D';
+import { CityScene3D } from './components/CityScene3D';
 import { NpcChatPanel } from './components/NpcChatPanel';
 import { IntelligenceInspector } from './components/IntelligenceInspector';
 import { SettingsModal } from './components/SettingsModal';
@@ -149,7 +149,8 @@ export function App() {
       }
 
       playSfx('message');
-      speakNpcText(result.reply, npc.voicePitch, npc.voiceRate, config.voiceEnabled);
+      const gender = selectedNpcId === 'sophia' ? 'female' : 'male';
+      speakNpcText(result.reply, npc.voicePitch, npc.voiceRate, config.voiceEnabled, gender);
     } catch (err) {
       playSfx('alert');
       setError(err instanceof Error ? err.message : 'Failed to reach AI');
@@ -160,8 +161,8 @@ export function App() {
 
   return (
     <div className="relative w-screen h-dvh bg-slate-950 overflow-hidden">
-      {/* 2D Interactive Open-World City */}
-      <CityScene2D
+      {/* 3D Walkable Town World */}
+      <CityScene3D
         selectedNpcId={selectedNpcId}
         npcStates={npcStates}
         onSelectNpc={handleSelectNpc}
@@ -237,13 +238,14 @@ export function App() {
 
       {/* Always-visible Analog Joystick Controller */}
       <div
-        className="absolute bottom-4 left-4 z-20 w-24 h-24 rounded-full bg-slate-900/75 border-2 border-cyan-500/50 backdrop-blur-md flex items-center justify-center touch-none select-none shadow-xl"
-        onPointerMove={(e) => {
-          if (e.buttons === 0 && e.pointerType === 'mouse') return;
+        className="absolute bottom-5 left-4 z-30 w-28 h-28 rounded-full bg-slate-900/80 border-2 border-cyan-400/70 backdrop-blur-md flex items-center justify-center touch-none select-none shadow-2xl"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
           const rect = e.currentTarget.getBoundingClientRect();
           const cx = rect.left + rect.width / 2;
           const cy = rect.top + rect.height / 2;
-          const maxR = rect.width / 2 - 14;
+          const maxR = rect.width / 2 - 16;
           let dx = e.clientX - cx;
           let dy = e.clientY - cy;
           const dist = Math.hypot(dx, dy);
@@ -254,7 +256,26 @@ export function App() {
           setJoyKnob({ x: dx, y: dy });
           touchMoveRef.current = { x: dx / maxR, z: -dy / maxR };
         }}
-        onPointerUp={() => {
+        onPointerMove={(e) => {
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const maxR = rect.width / 2 - 16;
+          let dx = e.clientX - cx;
+          let dy = e.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          setJoyKnob({ x: dx, y: dy });
+          touchMoveRef.current = { x: dx / maxR, z: -dy / maxR };
+        }}
+        onPointerUp={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
           setJoyKnob({ x: 0, y: 0 });
           touchMoveRef.current = { x: 0, z: 0 };
         }}
@@ -262,13 +283,9 @@ export function App() {
           setJoyKnob({ x: 0, y: 0 });
           touchMoveRef.current = { x: 0, z: 0 };
         }}
-        onPointerLeave={() => {
-          setJoyKnob({ x: 0, y: 0 });
-          touchMoveRef.current = { x: 0, z: 0 };
-        }}
       >
         <div
-          className="w-10 h-10 rounded-full bg-cyan-400/90 border-2 border-white shadow-md pointer-events-none transition-transform duration-75"
+          className="w-11 h-11 rounded-full bg-cyan-400 border-2 border-white shadow-lg pointer-events-none"
           style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
         />
       </div>

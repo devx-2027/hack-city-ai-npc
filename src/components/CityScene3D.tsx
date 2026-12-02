@@ -4,11 +4,12 @@ import {
   Color3,
   Color4,
   DirectionalLight,
+  DynamicTexture,
   Engine,
-  GlowLayer,
   HemisphericLight,
   Mesh,
   MeshBuilder,
+  Ray,
   Scene,
   SceneLoader,
   StandardMaterial,
@@ -28,12 +29,219 @@ interface CityScene3DProps {
 }
 
 const MOOD_COLORS: Record<MoodType, Color3> = {
-  Friendly: Color3.FromHexString('#22c55e'),
-  Neutral: Color3.FromHexString('#38bdf8'),
-  Suspicious: Color3.FromHexString('#f59e0b'),
-  Excited: Color3.FromHexString('#c084fc'),
-  Angry: Color3.FromHexString('#ef4444'),
+  Friendly: Color3.FromHexString('#16a34a'),
+  Neutral: Color3.FromHexString('#0284c7'),
+  Suspicious: Color3.FromHexString('#d97706'),
+  Excited: Color3.FromHexString('#9333ea'),
+  Angry: Color3.FromHexString('#dc2626'),
 };
+
+function drawFacialExpression(tex: DynamicTexture, mood: MoodType) {
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Skin background
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Rosy cheeks for Friendly/Excited
+  if (mood === 'Friendly' || mood === 'Excited') {
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+    ctx.beginPath();
+    ctx.arc(58, 152, 22, 0, Math.PI * 2);
+    ctx.arc(198, 152, 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Eyes
+  ctx.fillStyle = '#0f172a';
+  if (mood === 'Suspicious') {
+    // Narrowed eyes
+    ctx.fillRect(58, 98, 38, 14);
+    ctx.fillRect(160, 98, 38, 14);
+  } else if (mood === 'Excited') {
+    // Wide bright eyes
+    ctx.beginPath();
+    ctx.arc(78, 102, 18, 0, Math.PI * 2);
+    ctx.arc(178, 102, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(84, 96, 6, 0, Math.PI * 2);
+    ctx.arc(184, 96, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.arc(78, 104, 14, 0, Math.PI * 2);
+    ctx.arc(178, 104, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(82, 99, 4, 0, Math.PI * 2);
+    ctx.arc(182, 99, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Eyebrows
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  if (mood === 'Angry') {
+    ctx.moveTo(52, 70);
+    ctx.lineTo(104, 88);
+    ctx.moveTo(204, 70);
+    ctx.lineTo(152, 88);
+  } else if (mood === 'Suspicious') {
+    ctx.moveTo(52, 80);
+    ctx.lineTo(102, 80);
+    ctx.moveTo(154, 72);
+    ctx.lineTo(204, 82);
+  } else {
+    ctx.moveTo(56, 74);
+    ctx.lineTo(100, 70);
+    ctx.moveTo(156, 70);
+    ctx.lineTo(200, 74);
+  }
+  ctx.stroke();
+
+  // Mouth
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  if (mood === 'Friendly') {
+    ctx.arc(128, 152, 36, 0.15 * Math.PI, 0.85 * Math.PI);
+  } else if (mood === 'Excited') {
+    ctx.fillStyle = '#be123c';
+    ctx.arc(128, 155, 36, 0, Math.PI);
+    ctx.fill();
+  } else if (mood === 'Angry') {
+    ctx.arc(128, 198, 34, 1.15 * Math.PI, 1.85 * Math.PI);
+  } else if (mood === 'Suspicious') {
+    ctx.moveTo(92, 174);
+    ctx.lineTo(164, 166);
+  } else {
+    ctx.moveTo(96, 170);
+    ctx.lineTo(160, 170);
+  }
+  ctx.stroke();
+
+  tex.update();
+}
+
+function createNameplate(scene: Scene, text: string, colorHex: string, parent: Mesh, yOffset: number) {
+  const plane = MeshBuilder.CreatePlane(`label_${text}`, { width: 3.2, height: 0.75 }, scene);
+  plane.parent = parent;
+  plane.position.y = yOffset;
+  plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
+
+  const tex = new DynamicTexture(`tex_${text}`, { width: 512, height: 128 }, scene, true);
+  tex.hasAlpha = true;
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 512, 128);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.fillRect(16, 16, 480, 96);
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(16, 16, 480, 96);
+  tex.update();
+  tex.drawText(text, null, 82, 'bold 46px sans-serif', '#f8fafc', 'transparent', true);
+
+  const mat = new StandardMaterial(`labelMat_${text}`, scene);
+  mat.diffuseTexture = tex;
+  mat.emissiveTexture = tex;
+  mat.opacityTexture = tex;
+  mat.backFaceCulling = false;
+  mat.disableLighting = true;
+  plane.material = mat;
+}
+
+function createHumanoid(
+  scene: Scene,
+  id: string,
+  shirtHex: string,
+  hairHex: string,
+  pos: Vector3,
+  pickable: boolean
+): { root: Mesh; faceTex: DynamicTexture } {
+  const root = new Mesh(`char_${id}`, scene);
+  root.position = pos.clone();
+
+  const shirtMat = new StandardMaterial(`shirt_${id}`, scene);
+  shirtMat.diffuseColor = Color3.FromHexString(shirtHex);
+
+  const skinMat = new StandardMaterial(`skin_${id}`, scene);
+  skinMat.diffuseColor = Color3.FromHexString('#fde68a');
+
+  const pantsMat = new StandardMaterial(`pants_${id}`, scene);
+  pantsMat.diffuseColor = Color3.FromHexString('#1e293b');
+
+  const hairMat = new StandardMaterial(`hair_${id}`, scene);
+  hairMat.diffuseColor = Color3.FromHexString(hairHex);
+
+  // Torso
+  const torso = MeshBuilder.CreateBox(`${id}_torso`, { width: 0.75, height: 0.9, depth: 0.42 }, scene);
+  torso.parent = root;
+  torso.position.y = 1.25;
+  torso.material = shirtMat;
+  torso.isPickable = pickable;
+
+  // Head
+  const head = MeshBuilder.CreateBox(`${id}_head`, { width: 0.56, height: 0.56, depth: 0.56 }, scene);
+  head.parent = root;
+  head.position.y = 2.02;
+  head.material = skinMat;
+  head.isPickable = pickable;
+
+  // Face Plate on Front (+Z) of Head
+  const faceTex = new DynamicTexture(`faceTex_${id}`, { width: 256, height: 256 }, scene, true);
+  drawFacialExpression(faceTex, 'Neutral');
+  const faceMat = new StandardMaterial(`faceMat_${id}`, scene);
+  faceMat.diffuseTexture = faceTex;
+  faceMat.emissiveTexture = faceTex;
+  faceMat.emissiveColor = new Color3(0.3, 0.3, 0.3);
+
+  const facePlane = MeshBuilder.CreatePlane(`${id}_face`, { width: 0.54, height: 0.54 }, scene);
+  facePlane.parent = head;
+  facePlane.position.z = 0.285;
+  facePlane.rotation.y = Math.PI; // face outward (+Z)
+  facePlane.material = faceMat;
+  facePlane.isPickable = pickable;
+
+  // Hair / Hat
+  const hair = MeshBuilder.CreateBox(`${id}_hair`, { width: 0.6, height: 0.18, depth: 0.6 }, scene);
+  hair.parent = root;
+  hair.position.y = 2.34;
+  hair.material = hairMat;
+  hair.isPickable = pickable;
+
+  // Legs
+  const legL = MeshBuilder.CreateBox(`${id}_legL`, { width: 0.28, height: 0.8, depth: 0.3 }, scene);
+  legL.parent = root;
+  legL.position.set(-0.2, 0.4, 0);
+  legL.material = pantsMat;
+  legL.isPickable = pickable;
+
+  const legR = MeshBuilder.CreateBox(`${id}_legR`, { width: 0.28, height: 0.8, depth: 0.3 }, scene);
+  legR.parent = root;
+  legR.position.set(0.2, 0.4, 0);
+  legR.material = pantsMat;
+  legR.isPickable = pickable;
+
+  // Arms
+  const armL = MeshBuilder.CreateBox(`${id}_armL`, { width: 0.22, height: 0.78, depth: 0.24 }, scene);
+  armL.parent = root;
+  armL.position.set(-0.52, 1.25, 0);
+  armL.material = shirtMat;
+  armL.isPickable = pickable;
+
+  const armR = MeshBuilder.CreateBox(`${id}_armR`, { width: 0.22, height: 0.78, depth: 0.24 }, scene);
+  armR.parent = root;
+  armR.position.set(0.52, 1.25, 0);
+  armR.material = shirtMat;
+  armR.isPickable = pickable;
+
+  return { root, faceTex };
+}
 
 export const CityScene3D: React.FC<CityScene3DProps> = ({
   selectedNpcId,
@@ -60,84 +268,116 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
     const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
     const scene = new Scene(engine);
-    scene.clearColor = new Color4(0.03, 0.05, 0.1, 1);
-    scene.fogMode = Scene.FOGMODE_EXP2;
-    scene.fogDensity = 0.008;
-    scene.fogColor = new Color3(0.04, 0.06, 0.12);
+    scene.collisionsEnabled = true;
 
-    // Camera
+    scene.clearColor = new Color4(0.53, 0.81, 0.98, 1);
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogDensity = 0.004;
+    scene.fogColor = new Color3(0.72, 0.88, 0.98);
+
+    // Camera with collision lock so it NEVER clips inside buildings or underground
     const camera = new ArcRotateCamera(
       'MainCam',
       -Math.PI / 2,
-      Math.PI / 3.1,
-      22,
-      new Vector3(0, 1.5, 0),
+      Math.PI / 3.2,
+      13,
+      new Vector3(0, 1.8, 10),
       scene
     );
     camera.attachControl(canvas, true);
-    camera.lowerRadiusLimit = 6;
-    camera.upperRadiusLimit = 55;
-    camera.upperBetaLimit = Math.PI / 2.15;
+    camera.lowerRadiusLimit = 5;
+    camera.upperRadiusLimit = 26;
+    camera.lowerBetaLimit = 0.25;
+    camera.upperBetaLimit = Math.PI / 2.25;
+    camera.checkCollisions = true;
+    camera.collisionRadius = new Vector3(0.7, 0.7, 0.7);
 
-    // Lighting & Glow
     const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
-    hemi.intensity = 0.75;
-    hemi.groundColor = new Color3(0.1, 0.12, 0.2);
+    hemi.intensity = 0.95;
+    hemi.groundColor = new Color3(0.35, 0.42, 0.35);
 
-    const dirLight = new DirectionalLight('dir', new Vector3(-0.5, -1, -0.4), scene);
-    dirLight.intensity = 0.9;
-    dirLight.position = new Vector3(20, 40, 20);
+    const dirLight = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene);
+    dirLight.intensity = 1.05;
+    dirLight.position = new Vector3(25, 45, 25);
 
-    const glow = new GlowLayer('glow', scene);
-    glow.intensity = 0.45;
-
-    // Ground & Road Grid
-    const ground = MeshBuilder.CreateGround('ground', { width: 110, height: 110 }, scene);
+    // Ground + Roads + Plaza
+    const ground = MeshBuilder.CreateGround('ground', { width: 120, height: 120 }, scene);
     const groundMat = new StandardMaterial('groundMat', scene);
-    groundMat.diffuseColor = new Color3(0.08, 0.1, 0.15);
-    groundMat.specularColor = new Color3(0.05, 0.05, 0.08);
+    groundMat.diffuseColor = Color3.FromHexString('#4d7c0f');
+    groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
     ground.material = groundMat;
+    ground.checkCollisions = true;
 
-    // Central Plaza Pad
-    const plaza = MeshBuilder.CreateDisc('plaza', { radius: 10, tessellation: 48 }, scene);
+    const roadMat = new StandardMaterial('roadMat', scene);
+    roadMat.diffuseColor = Color3.FromHexString('#334155');
+    const roadX = MeshBuilder.CreateBox('roadX', { width: 90, height: 0.04, depth: 7 }, scene);
+    roadX.position.y = 0.02;
+    roadX.material = roadMat;
+
+    const roadZ = MeshBuilder.CreateBox('roadZ', { width: 7, height: 0.04, depth: 90 }, scene);
+    roadZ.position.y = 0.02;
+    roadZ.material = roadMat;
+
+    const plaza = MeshBuilder.CreateDisc('plaza', { radius: 9.5, tessellation: 48 }, scene);
     plaza.rotation.x = Math.PI / 2;
-    plaza.position.y = 0.02;
+    plaza.position.y = 0.05;
     const plazaMat = new StandardMaterial('plazaMat', scene);
-    plazaMat.diffuseColor = new Color3(0.14, 0.18, 0.26);
+    plazaMat.diffuseColor = Color3.FromHexString('#cbd5e1');
     plaza.material = plazaMat;
 
     // Cannon-es Physics World
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
-    const groundBody = new CANNON.Body({
-      type: CANNON.Body.STATIC,
-      shape: new CANNON.Plane(),
-    });
+    const groundBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane() });
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
 
-    // Player Avatar + Physics Body
-    const playerMesh = MeshBuilder.CreateCapsule('player', { height: 1.8, radius: 0.4 }, scene);
-    playerMesh.position = new Vector3(0, 0.9, 12);
-    const playerMat = new StandardMaterial('playerMat', scene);
-    playerMat.diffuseColor = Color3.FromHexString('#06b6d4');
-    playerMat.emissiveColor = Color3.FromHexString('#0891b2').scale(0.35);
-    playerMesh.material = playerMat;
+    const addSolidBoxCollider = (x: number, y: number, z: number, halfW: number, halfH: number, halfD: number) => {
+      const body = new CANNON.Body({
+        type: CANNON.Body.STATIC,
+        position: new CANNON.Vec3(x, y, z),
+        shape: new CANNON.Box(new CANNON.Vec3(Math.max(0.3, halfW), Math.max(0.5, halfH), Math.max(0.3, halfD))),
+      });
+      world.addBody(body);
+
+      const blocker = MeshBuilder.CreateBox(`camBlocker_${x}_${z}`, {
+        width: Math.max(0.6, halfW * 2),
+        height: Math.max(1.0, halfH * 2),
+        depth: Math.max(0.6, halfD * 2),
+      }, scene);
+      blocker.position.set(x, y, z);
+      blocker.isVisible = false;
+      blocker.isPickable = true;
+      blocker.checkCollisions = true;
+      return blocker;
+    };
+
+    const cameraBlockers: Mesh[] = [];
+
+    // Player 3D Humanoid
+    const playerChar = createHumanoid(scene, 'player', '#0284c7', '#0f172a', new Vector3(0, 0, 10), false);
+    createNameplate(scene, 'YOU', '#38bdf8', playerChar.root, 2.85);
 
     const playerBody = new CANNON.Body({
       mass: 1,
-      position: new CANNON.Vec3(0, 1, 12),
-      shape: new CANNON.Sphere(0.5),
+      position: new CANNON.Vec3(0, 0.8, 10),
+      shape: new CANNON.Sphere(0.65),
       linearDamping: 0.85,
+      fixedRotation: true,
     });
     world.addBody(playerBody);
 
-    // Load Sketchfab/Cartoon City GLB Models with Dynamic LOD
-    const cityPlacements: Array<{ file: string; pos: [number, number, number]; rotY?: number; scale?: number }> = [
-      { file: 'Fountain_03.glb', pos: [0, 0, 0], scale: 1.0 },
+    // Load Cartoon City GLB Models + Exact Bounding-Box Solid Colliders
+    const cityPlacements: Array<{
+      file: string;
+      pos: [number, number, number];
+      rotY?: number;
+      scale?: number;
+    }> = [
+      { file: 'Fountain_03.glb', pos: [0, 0.05, 0], scale: 0.9 },
       { file: 'Eco_Building_Grid.glb', pos: [-22, 0, -14], rotY: 0, scale: 1.0 },
       { file: 'Eco_Building_Slope.glb', pos: [22, 0, -14], rotY: Math.PI / 2, scale: 1.0 },
       { file: 'Eco_Building_Terrace.glb', pos: [-22, 0, 16], rotY: -Math.PI / 2, scale: 1.0 },
-      { file: 'Regular_Building_TwistedTower_Large.glb', pos: [24, 0, 18], rotY: Math.PI, scale: 0.9 },
+      { file: 'Regular_Building_TwistedTower_Large.glb', pos: [24, 0, 18], rotY: Math.PI, scale: 0.85 },
       { file: 'Bus_Stop_02.glb', pos: [11, 0, 10], rotY: -Math.PI / 2, scale: 1.0 },
       { file: 'Futuristic_Car_1.glb', pos: [-10, 0, 14], rotY: Math.PI / 4, scale: 1.0 },
       { file: 'Car_06.glb', pos: [12, 0, -9], rotY: -Math.PI / 3, scale: 1.0 },
@@ -155,62 +395,81 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           if (item.rotY) root.rotation = new Vector3(0, item.rotY, 0);
           if (item.scale) root.scaling = new Vector3(item.scale, item.scale, item.scale);
 
-          // Apply Dynamic LOD: cull/simplify meshes beyond 55 units
+          root.computeWorldMatrix(true);
           result.meshes.forEach((m) => {
+            m.computeWorldMatrix(true);
             if (m instanceof Mesh && m.getTotalVertices() > 0) {
-              m.addLODLevel(55, null);
+              m.checkCollisions = true;
+              m.addLODLevel(60, null);
             }
           });
+
+          const bounds = root.getHierarchyBoundingVectors(true);
+          const center = bounds.min.add(bounds.max).scale(0.5);
+          const half = bounds.max.subtract(bounds.min).scale(0.5);
+          const blocker = addSolidBoxCollider(
+            center.x,
+            center.y,
+            center.z,
+            half.x + 0.15,
+            half.y + 0.5,
+            half.z + 0.15
+          );
+          cameraBlockers.push(blocker);
         })
-        .catch(() => {
-          // Graceful fallback if a model fails to load
-        });
+        .catch(() => {});
     });
 
-    // Create 3 Distinctive 3D NPCs (Alex, Sophia, Officer Marcus)
+    // 3 Distinctive 3D NPCs with Live Facial Expressions & Solid Colliders
     const npcAuras: Record<NpcId, StandardMaterial> = {} as Record<NpcId, StandardMaterial>;
-    const npcBodies: Array<{ id: NpcId; root: Mesh; baseY: number }> = [];
+    const npcMoodCache: Record<NpcId, MoodType> = {
+      alex: 'Neutral',
+      sophia: 'Neutral',
+      marcus: 'Suspicious',
+    };
+    const npcNodes: Array<{ id: NpcId; root: Mesh; faceTex: DynamicTexture }> = [];
+
+    const hairColors: Record<NpcId, string> = {
+      alex: '#78350f',
+      sophia: '#581c87',
+      marcus: '#0f172a',
+    };
 
     NPC_LIST.forEach((npc) => {
-      const body = MeshBuilder.CreateCapsule(`npc_${npc.id}`, { height: 1.9, radius: 0.42 }, scene);
-      body.position = new Vector3(npc.position.x, 0.95, npc.position.z);
+      const pos = new Vector3(npc.position.x, 0, npc.position.z);
+      const { root, faceTex } = createHumanoid(scene, npc.id, npc.accentColor, hairColors[npc.id], pos, true);
+      createNameplate(scene, npc.name, npc.accentColor, root, 2.95);
 
-      const mat = new StandardMaterial(`npcMat_${npc.id}`, scene);
-      mat.diffuseColor = Color3.FromHexString(npc.accentColor);
-      mat.emissiveColor = Color3.FromHexString(npc.accentColor).scale(0.25);
-      body.material = mat;
-      body.isPickable = true;
+      const initialMood = npcStatesRef.current[npc.id]?.mood || 'Neutral';
+      npcMoodCache[npc.id] = initialMood;
+      drawFacialExpression(faceTex, initialMood);
 
-      // Head
-      const head = MeshBuilder.CreateSphere(`npcHead_${npc.id}`, { diameter: 0.55 }, scene);
-      head.parent = body;
-      head.position = new Vector3(0, 1.15, 0);
-      head.material = mat;
-      head.isPickable = true;
+      // Solid collider for NPC so player doesn't walk right through them
+      addSolidBoxCollider(npc.position.x, 1.2, npc.position.z, 0.55, 1.2, 0.55);
 
-      // Mood Aura Ring on Ground
-      const ring = MeshBuilder.CreateTorus(`npcRing_${npc.id}`, { diameter: 1.9, thickness: 0.08, tessellation: 32 }, scene);
-      ring.position = new Vector3(npc.position.x, 0.05, npc.position.z);
+      const ring = MeshBuilder.CreateTorus(
+        `npcRing_${npc.id}`,
+        { diameter: 2.2, thickness: 0.09, tessellation: 32 },
+        scene
+      );
+      ring.position = new Vector3(npc.position.x, 0.08, npc.position.z);
       const ringMat = new StandardMaterial(`npcRingMat_${npc.id}`, scene);
-      ringMat.emissiveColor = MOOD_COLORS[npcStatesRef.current[npc.id]?.mood || 'Neutral'];
+      ringMat.emissiveColor = MOOD_COLORS[initialMood];
       ring.material = ringMat;
 
       npcAuras[npc.id] = ringMat;
-      npcBodies.push({ id: npc.id, root: body, baseY: 0.95 });
+      npcNodes.push({ id: npc.id, root, faceTex });
     });
 
-    // Click to select NPC
+    // Select NPC on click; NEVER move player on screen tap
     scene.onPointerDown = (_evt, pickResult) => {
       if (pickResult?.hit && pickResult.pickedMesh) {
         const name = pickResult.pickedMesh.name;
         const found = NPC_LIST.find((n) => name.includes(n.id));
-        if (found) {
-          onSelectNpc(found.id);
-        }
+        if (found) onSelectNpc(found.id);
       }
     };
 
-    // Keyboard WASD / Arrow movement
     const keys: Record<string, boolean> = {};
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
@@ -224,47 +483,102 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
     let frameCount = 0;
     let t = 0;
+    let lastAutoNpc: NpcId | null = null;
 
     engine.runRenderLoop(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
       t += dt;
       frameCount++;
 
-      // Player movement (keyboard + mobile touch D-pad)
+      // Camera-relative movement ONLY via Analog Controller or WASD/Arrows
       const speed = 10;
-      let vx = (touchMoveRef?.current.x || 0) * speed;
-      let vz = (touchMoveRef?.current.z || 0) * speed;
-      if (keys['w'] || keys['arrowup']) vz += speed;
-      if (keys['s'] || keys['arrowdown']) vz -= speed;
-      if (keys['a'] || keys['arrowleft']) vx -= speed;
-      if (keys['d'] || keys['arrowright']) vx += speed;
+      let inputRight = touchMoveRef?.current.x || 0;
+      let inputForward = touchMoveRef?.current.z || 0;
+      if (keys['w'] || keys['arrowup']) inputForward += 1;
+      if (keys['s'] || keys['arrowdown']) inputForward -= 1;
+      if (keys['a'] || keys['arrowleft']) inputRight -= 1;
+      if (keys['d'] || keys['arrowright']) inputRight += 1;
+
+      const camForward = camera.getTarget().subtract(camera.position);
+      camForward.y = 0;
+      if (camForward.lengthSquared() > 0.0001) {
+        camForward.normalize();
+      } else {
+        camForward.set(0, 0, 1);
+      }
+      const camRight = new Vector3(camForward.z, 0, -camForward.x);
+
+      const moveDir = camForward.scale(inputForward).add(camRight.scale(inputRight));
+      if (moveDir.length() > 1) moveDir.normalize();
+
+      const vx = moveDir.x * speed;
+      const vz = moveDir.z * speed;
 
       playerBody.velocity.x = vx;
       playerBody.velocity.z = vz;
       world.step(1 / 60, dt, 3);
 
-      // Clamp to city bounds
-      playerBody.position.x = Math.max(-42, Math.min(42, playerBody.position.x));
-      playerBody.position.z = Math.max(-42, Math.min(42, playerBody.position.z));
+      playerBody.position.x = Math.max(-40, Math.min(40, playerBody.position.x));
+      playerBody.position.z = Math.max(-40, Math.min(40, playerBody.position.z));
 
-      playerMesh.position.set(playerBody.position.x, 0.9, playerBody.position.z);
-      camera.target.set(playerMesh.position.x, 1.5, playerMesh.position.z);
+      playerChar.root.position.set(playerBody.position.x, 0, playerBody.position.z);
+      if (Math.hypot(vx, vz) > 0.5) {
+        playerChar.root.rotation.y = Math.atan2(vx, vz);
+      }
+      camera.target.set(playerChar.root.position.x, 1.8, playerChar.root.position.z);
 
-      // Animate NPCs & update mood aura colors
-      npcBodies.forEach((item, idx) => {
-        item.root.position.y = item.baseY + Math.sin(t * 2.2 + idx) * 0.06;
+      // Raycast from player head toward camera to prevent camera ever entering a building
+      const targetPos = camera.target;
+      const camVec = camera.position.subtract(targetPos);
+      const camDist = camVec.length();
+      if (camDist > 0.5 && cameraBlockers.length > 0) {
+        const ray = new Ray(targetPos, camVec.normalize(), camDist);
+        const hit = scene.pickWithRay(ray, (m) => cameraBlockers.includes(m as Mesh));
+        if (hit && hit.hit && hit.distance < camDist && hit.distance > 2.2) {
+          camera.radius = Math.max(2.5, hit.distance - 0.6);
+        }
+      }
+
+      // Update NPC facial expressions, facing, and proximity auto-select
+      let nearNpc: NpcId | null = null;
+      npcNodes.forEach((item, idx) => {
+        item.root.position.y = Math.sin(t * 2 + idx) * 0.04;
         const mood = npcStatesRef.current[item.id]?.mood || 'Neutral';
         npcAuras[item.id].emissiveColor = MOOD_COLORS[mood];
+
+        if (npcMoodCache[item.id] !== mood) {
+          npcMoodCache[item.id] = mood;
+          drawFacialExpression(item.faceTex, mood);
+        }
+
+        const dx = playerChar.root.position.x - item.root.position.x;
+        const dz = playerChar.root.position.z - item.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 6) {
+          item.root.rotation.y = Math.atan2(dx, dz);
+        }
+        if (dist < 3.6) {
+          nearNpc = item.id;
+        }
       });
+
+      if (nearNpc && nearNpc !== lastAutoNpc) {
+        lastAutoNpc = nearNpc;
+        if (selectedNpcRef.current !== nearNpc) {
+          onSelectNpc(nearNpc);
+        }
+      } else if (!nearNpc) {
+        lastAutoNpc = null;
+      }
 
       if (frameCount % 20 === 0) {
         onStatsUpdate({
           fps: Math.round(engine.getFps()),
           activeMeshes: scene.getActiveMeshes().length,
-          lodLevel: camera.radius > 35 ? 'Low-Detail LOD' : 'Full-Detail LOD',
+          lodLevel: camera.radius > 22 ? 'Low-Detail LOD' : 'Full-Detail LOD',
           playerPos: {
-            x: Number(playerMesh.position.x.toFixed(1)),
-            z: Number(playerMesh.position.z.toFixed(1)),
+            x: Number(playerChar.root.position.x.toFixed(1)),
+            z: Number(playerChar.root.position.z.toFixed(1)),
           },
         });
       }
@@ -282,7 +596,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       scene.dispose();
       engine.dispose();
     };
-  }, [onSelectNpc, onStatsUpdate]);
+  }, [onSelectNpc, onStatsUpdate, touchMoveRef]);
 
   return (
     <canvas

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Send, Volume2, VolumeX, X, Sparkles, AlertTriangle } from 'lucide-react';
+import { Mic, MicOff, Send, Volume2, VolumeX, X, Sparkles, AlertTriangle, Minus, Maximize2 } from 'lucide-react';
 import { ChatMessage, NpcProfile, NpcState } from '../types/npc';
 import { isSpeechRecognitionSupported, startVoiceRecognition, stopSpeaking } from '../services/audioService';
 
@@ -38,6 +38,7 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
   const stopRecRef = useRef<(() => void) | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -70,7 +71,11 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-700/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden h-[340px] sm:h-[380px]">
+    <div
+      className={`w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-700/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
+        isMinimized ? 'h-auto' : 'h-[340px] sm:h-[380px]'
+      }`}
+    >
       {/* Header */}
       <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
         <div>
@@ -98,6 +103,13 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
             {voiceEnabled ? <Volume2 className="w-4 h-4 text-cyan-400" /> : <VolumeX className="w-4 h-4" />}
           </button>
           <button
+            onClick={() => setIsMinimized((v) => !v)}
+            title={isMinimized ? 'Expand Chat' : 'Minimize Chat'}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+          >
+            {isMinimized ? <Maximize2 className="w-4 h-4 text-cyan-400" /> : <Minus className="w-4 h-4" />}
+          </button>
+          <button
             onClick={onClose}
             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
           >
@@ -106,7 +118,9 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
         </div>
       </div>
 
-      {/* Trust Bar */}
+      {!isMinimized && (
+        <>
+          {/* Trust Bar */}
       <div className="px-3.5 py-2 bg-slate-950/40 border-b border-slate-800/80 flex items-center justify-between text-xs">
         <span className="text-slate-400">Trust: <strong className="text-slate-200">{state.trust}</strong></span>
         <div className="w-36 h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -201,6 +215,8 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
           <Send className="w-4 h-4" />
         </button>
       </form>
+        </>
+      )}
     </div>
   );
 };
