@@ -122,6 +122,43 @@ function parseLlmJson(raw: string): LlmNpcResponse {
   }
 }
 
+let cachedGeminiModels: string[] | null = null;
+
+async function getAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  if (cachedGeminiModels && cachedGeminiModels.length > 0) return cachedGeminiModels;
+  const fallback = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3-flash'];
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`
+    );
+    if (!res.ok) return fallback;
+    const data = await res.json();
+    const list: string[] = (data.models || [])
+      .filter(
+        (m: { name?: string; supportedGenerationMethods?: string[] }) =>
+          m.name &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /flash/i.test(m.name)
+      )
+      .map((m: { name: string }) => m.name.replace(/^models\//, ''));
+    if (list.length > 0) {
+      // Prefer newer lite/flash models first
+      list.sort((a, b) => {
+        const score = (n: string) =>
+          (n.includes('3.5') ? 40 : n.includes('3') ? 30 : n.includes('2.5') ? 20 : 10) +
+          (n.includes('lite') ? 5 : 0);
+        return score(b) - score(a);
+      });
+      cachedGeminiModels = list;
+      return list;
+    }
+  } catch {
+    // ignore and use fallback
+  }
+  return fallback;
+}
+
 export async function generateNpcReply(
   npc: NpcProfile,
   state: NpcState,
@@ -136,7 +173,7 @@ export async function generateNpcReply(
   const prompt = buildPrompt(npc, state, recentChat, playerMessage);
 
   if (config.provider === 'gemini') {
-    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const models = await getAvailableGeminiModels(config.apiKey);
     let lastError = 'Gemini API request failed';
 
     for (const model of models) {
@@ -162,9 +199,12 @@ export async function generateNpcReply(
       } else {
         const errText = await res.text();
         lastError = `Gemini (${model}, ${res.status}): ${errText.slice(0, 140)}`;
-        // Only fallback to next model on 404/400 model-not-found or 429 quota; stop on 401/403 invalid key
         if (res.status === 401 || res.status === 403) {
           throw new Error(lastError);
+        }
+        if (res.status === 429) {
+          // Brief pause on rate limit before trying next model
+          await new Promise((r) => setTimeout(r, 900));
         }
       }
     }
