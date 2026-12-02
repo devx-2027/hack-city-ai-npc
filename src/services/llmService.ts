@@ -1,0 +1,176 @@
+import {
+  AIConfig,
+  ChatMessage,
+  MoodType,
+  NpcProfile,
+  NpcState,
+} from '../types/npc';
+import {
+  getRelevantMemories,
+  loadSharedEvents,
+} from './memoryService';
+
+export interface LlmNpcResponse {
+  reply: string;
+  mood: MoodType;
+  trustDelta: number;
+  memoryFact: string | null;
+  sharedEvent: string | null;
+}
+
+const VALID_MOODS: MoodType[] = ['Friendly', 'Neutral', 'Suspicious', 'Excited', 'Angry'];
+
+function buildPrompt(
+  npc: NpcProfile,
+  state: NpcState,
+  recentChat: ChatMessage[],
+  playerMessage: string
+): string {
+  const memories = getRelevantMemories(npc.id, playerMessage, 6);
+  const sharedEvents = loadSharedEvents().slice(-5);
+
+  const memoryBlock =
+    memories.length > 0
+      ? memories.map((m) => `- [${new Date(m.timestamp).toLocaleDateString()}] ${m.fact}`).join('\n')
+      : 'No prior memories with this player yet.';
+
+  const sharedBlock =
+    sharedEvents.length > 0
+      ? sharedEvents.map((e) => `- (${e.sourceNpcId} reported): ${e.summary}`).join('\n')
+      : 'No recent city-wide rumors or events.';
+
+  const historyBlock = recentChat
+    .slice(-8)
+    .map((m) => `${m.sender === 'player' ? 'Player' : npc.name}: ${m.text}`)
+    .join('\n');
+
+  return `${npc.systemPrompt}
+
+CHARACTER PROFILE:
+- Name: ${npc.name}
+- Role: ${npc.role}
+- District: ${npc.district}
+- Personality: ${npc.personality}
+- Background: ${npc.background}
+
+CURRENT RELATIONSHIP & EMOTIONAL STATE:
+- Current Mood: ${state.mood}
+- Trust Score (-100 to 100): ${state.trust}
+- Conversation Sessions: ${state.sessionCount}
+
+LONG-TERM MEMORIES OF THIS PLAYER:
+${memoryBlock}
+
+SHARED CITY EVENTS (Heard from other NPCs):
+${sharedBlock}
+
+RECENT CONVERSATION:
+${historyBlock || '(Start of conversation)'}
+
+PLAYER JUST SAID:
+"${playerMessage}"
+
+INSTRUCTIONS:
+Respond in character as ${npc.name}. Keep your reply concise (1-3 sentences), natural, and context-aware.
+LANGUAGE RULE: Automatically detect the language/style of the player's message (English, Hindi, or Hinglish) and reply in the EXACT SAME language and script/style. If they write in Hinglish, reply in natural Hinglish; if in Hindi (Devanagari), reply in Hindi; if in English, reply in English.
+Return ONLY a valid JSON object (no markdown fences) with this exact schema:
+{
+  "reply": "your in-character spoken response",
+  "mood": "Friendly" | "Neutral" | "Suspicious" | "Excited" | "Angry",
+  "trustDelta": integer between -15 and 15,
+  "memoryFact": "short 1-sentence fact worth remembering long-term about the player, or null",
+  "sharedEvent": "if the player revealed something important other NPCs in Hack City should hear about, write a 1-sentence summary, otherwise null"
+}`;
+}
+
+function parseLlmJson(raw: string): LlmNpcResponse {
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned);
+  const mood: MoodType = VALID_MOODS.includes(parsed.mood) ? parsed.mood : 'Neutral';
+  const trustDelta =
+    typeof parsed.trustDelta === 'number'
+      ? Math.max(-15, Math.min(15, Math.round(parsed.trustDelta)))
+      : 0;
+
+  return {
+    reply: String(parsed.reply || '...'),
+    mood,
+    trustDelta,
+    memoryFact: parsed.memoryFact ? String(parsed.memoryFact) : null,
+    sharedEvent: parsed.sharedEvent ? String(parsed.sharedEvent) : null,
+  };
+}
+
+export async function generateNpcReply(
+  npc: NpcProfile,
+  state: NpcState,
+  recentChat: ChatMessage[],
+  playerMessage: string,
+  config: AIConfig
+): Promise<LlmNpcResponse> {
+  if (!config.apiKey || !config.apiKey.trim()) {
+    throw new Error('MISSING_API_KEY');
+  }
+
+  const prompt = buildPrompt(npc, state, recentChat, playerMessage);
+
+  if (config.provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+      config.apiKey.trim()
+    )}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.8,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`);
+    }
+
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) throw new Error('Empty response from Gemini API');
+    return parseLlmJson(text);
+  }
+
+  // Groq provider
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.apiKey.trim()}`,
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages: [
+        { role: 'system', content: 'You are an AI NPC engine. Output valid JSON only.' },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.8,
+      response_format: { type: 'json_object' },
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Groq API error (${res.status}): ${errText.slice(0, 180)}`);
+  }
+
+  const data = await res.json();
+  const text = data?.choices?.[0]?.message?.content;
+  if (!text) throw new Error('Empty response from Groq API');
+  return parseLlmJson(text);
+}
