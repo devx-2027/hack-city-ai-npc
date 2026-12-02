@@ -39,6 +39,7 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
   const stopRecRef = useRef<(() => void) | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -54,9 +55,14 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
   };
 
   const handleMic = () => {
+    setMicError(null);
     if (isListening) {
       stopRecRef.current?.();
       setIsListening(false);
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) {
+      setMicError('Voice input requires Chrome or Edge on laptop (with mic permission allowed).');
       return;
     }
     setIsListening(true);
@@ -65,7 +71,10 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
         setIsListening(false);
         onSendMessage(transcript);
       },
-      () => setIsListening(false),
+      (err) => {
+        setIsListening(false);
+        setMicError(`Mic error: ${err}. Check browser microphone permission.`);
+      },
       () => setIsListening(false)
     );
   };
@@ -161,7 +170,7 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
             <span>{npc.name} is thinking...</span>
           </div>
         )}
-        {error && (
+        {(error || micError) && (
           <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-2.5 text-xs text-rose-200 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div>
@@ -176,7 +185,7 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
                   </button>
                 </>
               ) : (
-                <span>{error}</span>
+                <span>{micError || error}</span>
               )}
             </div>
           </div>
@@ -186,20 +195,18 @@ export const NpcChatPanel: React.FC<NpcChatPanelProps> = ({
 
       {/* Input */}
       <form onSubmit={handleSubmit} className="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center gap-2">
-        {isSpeechRecognitionSupported() && (
-          <button
-            type="button"
-            onClick={handleMic}
-            title="Voice Input"
-            className={`p-2.5 rounded-xl border transition ${
-              isListening
-                ? 'bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse'
-                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleMic}
+          title="Voice Input"
+          className={`p-2.5 rounded-xl border transition ${
+            isListening
+              ? 'bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse'
+              : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+          }`}
+        >
+          {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+        </button>
         <input
           type="text"
           value={input}

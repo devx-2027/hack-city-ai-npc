@@ -357,6 +357,32 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     plazaMat.diffuseColor = Color3.FromHexString('#cbd5e1');
     plaza.material = plazaMat;
 
+    // 🗿 Moai-style City Statue in the center of the white plaza circle
+    const stoneMat = new StandardMaterial('statueStoneMat', scene);
+    stoneMat.diffuseColor = Color3.FromHexString('#64748b');
+    const darkStoneMat = new StandardMaterial('statueDarkStoneMat', scene);
+    darkStoneMat.diffuseColor = Color3.FromHexString('#334155');
+
+    const pedestal = MeshBuilder.CreateBox('statuePedestal', { width: 3.2, height: 0.7, depth: 3.2 }, scene);
+    pedestal.position.set(0, 0.35, 0);
+    pedestal.material = darkStoneMat;
+
+    const statueHead = MeshBuilder.CreateBox('statueHead', { width: 1.5, height: 2.8, depth: 1.3 }, scene);
+    statueHead.position.set(0, 2.1, 0);
+    statueHead.material = stoneMat;
+
+    const statueBrow = MeshBuilder.CreateBox('statueBrow', { width: 1.55, height: 0.28, depth: 0.45 }, scene);
+    statueBrow.position.set(0, 2.85, 0.58);
+    statueBrow.material = stoneMat;
+
+    const statueNose = MeshBuilder.CreateBox('statueNose', { width: 0.38, height: 1.1, depth: 0.5 }, scene);
+    statueNose.position.set(0, 2.15, 0.72);
+    statueNose.material = stoneMat;
+
+    const statueMouth = MeshBuilder.CreateBox('statueMouth', { width: 0.7, height: 0.14, depth: 0.2 }, scene);
+    statueMouth.position.set(0, 1.35, 0.62);
+    statueMouth.material = darkStoneMat;
+
     // Cannon-es Physics World
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
     const groundBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane() });
@@ -384,6 +410,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     };
 
     const cameraBlockers: Mesh[] = [];
+    cameraBlockers.push(addSolidBoxCollider(0, 1.8, 0, 1.65, 1.8, 1.65));
 
     // Player 3D Humanoid (Styled after Meshy character: blue shirt, dark jeans, brown hair, glasses)
     const playerChar = createHumanoid(
@@ -396,7 +423,6 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       '#1e3a8a',
       true
     );
-    createNameplate(scene, 'YOU', '#38bdf8', playerChar.root, 2.85);
 
     const playerBody = new CANNON.Body({
       mass: 1,

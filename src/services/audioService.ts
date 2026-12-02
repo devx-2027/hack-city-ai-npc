@@ -52,6 +52,14 @@ export function playSfx(type: 'interact' | 'message' | 'alert') {
   }
 }
 
+// Pre-warm voices list for desktop/laptop browsers where getVoices() loads asynchronously
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
+
 export function speakNpcText(
   text: string,
   pitch = 1.0,
@@ -72,7 +80,6 @@ export function speakNpcText(
 
   let matchedGenderVoice = false;
   if (isHindi) {
-    utter.lang = 'hi-IN';
     const hiVoices = voices.filter((v) => v.lang.startsWith('hi'));
     const byName = hiVoices.find((v) => genderPattern.test(v.name));
     if (byName) {
@@ -83,8 +90,8 @@ export function speakNpcText(
     } else if (hiVoices[0]) {
       utter.voice = hiVoices[0];
     }
+    utter.lang = utter.voice?.lang || 'hi-IN';
   } else {
-    utter.lang = 'en-IN';
     const enVoices = voices.filter((v) => v.lang.startsWith('en'));
     const byName = enVoices.find((v) => genderPattern.test(v.name));
     if (byName) {
@@ -95,6 +102,7 @@ export function speakNpcText(
     } else if (enVoices[0]) {
       utter.voice = enVoices[0];
     }
+    utter.lang = utter.voice?.lang || 'en-US';
   }
 
   // If browser doesn't expose gendered voice names, use distinct pitch for male vs female
